@@ -1,0 +1,3 @@
+Dataset,Description,Total_Records,Total_Columns,File_Size_MB,Years_Included,Target_Variable
+mandi_prices_all_years.parquet,"Combined historical mandi daily prices across all commodities (2015, 2020, 2025, 2026)",13632290,12,168.87,"2015, 2020, 2025, 2026",Modal_Price
+mandi_prices_selected_crops.parquet,Filtered subset of 9 initial focus crops for price prediction modeling,3157735,12,34.66,"2015, 2020, 2025, 2026",Modal_Price

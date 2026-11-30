@@ -1,0 +1,13 @@
+Column_Name,Data_Type,Total_Records,Valid_Records,Missing_Count,Missing_Percentage,Quality_Status,Notes
+State,string,13632290,13632290,0,0.0,Pass,Complete (0% missing)
+District,string,13632290,13632290,0,0.0,Pass,Complete (0% missing)
+Market,string,13632290,13632290,0,0.0,Pass,Complete (0% missing)
+Commodity,string,13632290,13632290,0,0.0,Pass,Complete (0% missing)
+Variety,string,13632290,13632290,0,0.0,Pass,Complete (0% missing)
+Grade,string,13632290,13632290,0,0.0,Pass,Complete (0% missing)
+Arrival_Date,date32[day],13632290,13632290,0,0.0,Pass,Complete (0% missing)
+Min_Price,double,13632290,13484674,147616,1.0828,Pass,1.08% missing
+Max_Price,double,13632290,13486817,145473,1.0671,Pass,1.07% missing
+Modal_Price,double,13632290,13632290,0,0.0,Pass,Complete (0% missing) [Target Prediction Column - 100% Valid]
+Commodity_Code,int64,13632290,13632290,0,0.0,Pass,Complete (0% missing)
+Year,int32,13632290,13632290,0,0.0,Pass,Complete (0% missing)

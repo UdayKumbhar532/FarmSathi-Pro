@@ -1,0 +1,5 @@
+Year,Total_Records,Earliest_Date,Latest_Date,Unique_Trading_Days,States_Covered,Districts_Covered,Markets_Covered,Commodities_Covered,Modal_Price_Min,Modal_Price_Max,Modal_Price_Mean,Modal_Price_Median,Missing_Modal_Prices,Missing_Min_Prices,Missing_Max_Prices,Raw_File_Size_MB
+2015,3673823,2015-01-01,2015-12-31,365,32,556,2801,309,0.29,1275000.0,3206.3,2000.0,0,139675,135416,38.91
+2020,3548553,2020-01-01,2020-12-31,366,26,480,2406,292,0.26,1650000.0,3441.83,2400.0,0,3516,5339,37.35
+2025,5827604,2025-01-01,2025-12-31,343,30,572,5423,338,0.05,4000000.0,4478.8,3400.0,0,4418,4718,68.53
+2026,582310,2026-01-01,2026-04-21,106,30,542,3055,316,0.5,980083.0,4493.11,3500.0,0,7,0,6.25
