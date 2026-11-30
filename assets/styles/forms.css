@@ -1,0 +1,109 @@
+/* ============================================================
+   FarmSathi Pro – Forms Stylesheet
+   Inputs, Dropdowns, Buttons, Fieldsets & Validation
+   ============================================================ */
+
+/* Primary action buttons */
+.stButton > button[kind="primary"] {
+  background: linear-gradient(180deg, #166534 0%, #14532D 100%) !important;
+  border: 1px solid #14532D !important;
+  color: #FFFFFF !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 600 !important;
+  font-size: 0.94rem !important;
+  padding: 0.65rem 1.4rem !important;
+  border-radius: var(--radius-sm) !important;
+  box-shadow: 0 2px 4px rgba(20, 83, 45, 0.2) !important;
+  transition: all var(--transition-fast) !important;
+}
+
+.stButton > button[kind="primary"]:hover {
+  background: linear-gradient(180deg, #15803D 0%, #166534 100%) !important;
+  border-color: #15803D !important;
+  box-shadow: 0 4px 10px rgba(20, 83, 45, 0.3) !important;
+  transform: translateY(-1px);
+}
+
+/* Secondary & standard buttons */
+.stButton > button:not([kind="primary"]) {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border-color) !important;
+  color: var(--text-main) !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 600 !important;
+  font-size: 0.9rem !important;
+  padding: 0.6rem 1.2rem !important;
+  border-radius: var(--radius-sm) !important;
+  transition: all var(--transition-fast) !important;
+}
+
+.stButton > button:not([kind="primary"]):hover {
+  background: #F8FAFC !important;
+  border-color: #94A3B8 !important;
+  color: var(--primary-forest) !important;
+  transform: translateY(-1px);
+}
+
+/* Inputs & Select styling */
+div[data-baseweb="select"] > div {
+  border-radius: var(--radius-sm) !important;
+  border-color: var(--border-color) !important;
+  background-color: #FFFFFF !important;
+  font-family: var(--font-body) !important;
+  font-size: 0.92rem !important;
+  transition: border-color var(--transition-fast) !important;
+}
+
+div[data-baseweb="select"] > div:focus-within {
+  border-color: var(--accent-green) !important;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2) !important;
+}
+
+.stTextInput input, .stNumberInput input, .stDateInput input {
+  border-radius: var(--radius-sm) !important;
+  border: 1px solid var(--border-color) !important;
+  background: #FFFFFF !important;
+  font-family: var(--font-body) !important;
+  font-size: 0.92rem !important;
+  padding: 0.6rem 0.8rem !important;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast) !important;
+}
+
+.stTextInput input:focus, .stNumberInput input:focus, .stDateInput input:focus {
+  border-color: var(--accent-green) !important;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2) !important;
+}
+
+/* Form group titles */
+.fs-form-group-title {
+  font-family: var(--font-heading);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--secondary-green);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.8rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Form labels */
+.stMarkdown label, [data-testid="stWidgetLabel"] p {
+  font-weight: 600 !important;
+  font-size: 0.85rem !important;
+  color: #334155 !important;
+  margin-bottom: 0.25rem !important;
+}
+
+/* Form container card */
+.fs-form-card {
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.6rem 1.8rem;
+  box-shadow: var(--shadow-xs);
+  margin-bottom: 1.5rem;
+}

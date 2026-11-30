@@ -1,0 +1,313 @@
+/* ============================================================
+   FarmSathi Pro – Components Stylesheet
+   Cards, Badges, Metrics, Banners, Tabs & Alerts
+   ============================================================ */
+
+/* ---- Modern SaaS Stat Card ---- */
+.fs-stat-card {
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.4rem;
+  box-shadow: var(--shadow-xs);
+  transition: all var(--transition-normal);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.fs-stat-card:hover {
+  box-shadow: var(--shadow-md);
+  border-color: #CBD5E1;
+  transform: translateY(-2px);
+}
+
+.fs-stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: transparent;
+  transition: background var(--transition-fast);
+}
+
+.fs-stat-card:hover::before {
+  background: var(--secondary-green);
+}
+
+.fs-stat-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.fs-stat-icon.forest {
+  background: var(--light-green);
+  color: var(--primary-forest);
+  border-color: #B4F4CA;
+}
+
+.fs-stat-icon.emerald {
+  background: #ECFDF5;
+  color: #059669;
+  border-color: #A7F3D0;
+}
+
+.fs-stat-icon.amber {
+  background: var(--warning-bg);
+  color: var(--warning-amber);
+  border-color: #FDE68A;
+}
+
+.fs-stat-icon.blue {
+  background: var(--info-bg);
+  color: var(--info-sky);
+  border-color: #BAE6FD;
+}
+
+.fs-stat-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.2rem;
+}
+
+.fs-stat-value {
+  font-family: var(--font-heading);
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.15;
+}
+
+.fs-stat-delta {
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.fs-stat-delta.up { color: #16A34A; }
+.fs-stat-delta.neutral { color: var(--text-muted); }
+
+/* ---- Section Title with Accent ---- */
+.fs-section-title {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 1.4rem 0 0.85rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.fs-section-title::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 20px;
+  background: linear-gradient(180deg, var(--accent-green), var(--primary-forest));
+  border-radius: var(--radius-full);
+}
+
+/* ---- Standard Clean Card ---- */
+.fs-card {
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.35rem 1.6rem;
+  margin-bottom: 1.25rem;
+  box-shadow: var(--shadow-xs);
+  transition: all var(--transition-normal);
+}
+
+.fs-card:hover {
+  box-shadow: var(--shadow-md);
+  border-color: #D1D5DB;
+}
+
+/* ---- Prominent Result Card ---- */
+.fs-result-card {
+  background: linear-gradient(145deg, #FFFFFF 0%, #F3FBF5 100%);
+  border: 2px solid #86EFAC;
+  border-radius: var(--radius-lg);
+  padding: 1.6rem 2rem;
+  margin: 1.2rem 0;
+  box-shadow: var(--shadow-md);
+  position: relative;
+  overflow: hidden;
+}
+
+.fs-result-card::after {
+  content: '✓ VERIFIED';
+  position: absolute;
+  top: 1.2rem;
+  right: 1.5rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--secondary-green);
+  background: var(--light-green);
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-full);
+  border: 1px solid #86EFAC;
+}
+
+.fs-result-title {
+  font-family: var(--font-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--primary-forest);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.4rem;
+}
+
+.fs-result-value {
+  font-family: var(--font-heading);
+  font-size: 2.6rem;
+  font-weight: 800;
+  color: var(--primary-forest);
+  line-height: 1;
+}
+
+.fs-result-unit {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-left: 0.4rem;
+}
+
+/* ---- Badges & Chips ---- */
+.fs-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--radius-full);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+}
+
+.fs-badge-green {
+  background: var(--light-green);
+  color: var(--primary-forest);
+  border: 1px solid #BBF7D0;
+}
+
+.fs-badge-amber {
+  background: var(--warning-bg);
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+.fs-badge-blue {
+  background: var(--info-bg);
+  color: #0369A1;
+  border: 1px solid #BAE6FD;
+}
+
+.fs-badge-gray {
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+}
+
+/* ---- Professional Warning & Info Banners ---- */
+.fs-demo-banner {
+  background: #FEF9C3;
+  border: 1px solid #FDE047;
+  border-left: 4px solid var(--warning-amber);
+  border-radius: var(--radius-sm);
+  padding: 0.85rem 1.15rem;
+  margin: 1rem 0;
+  font-size: 0.86rem;
+  color: #854D0E;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  line-height: 1.45;
+}
+
+.fs-info-panel {
+  background: #F4FAF5;
+  border: 1px solid #A7F3D0;
+  border-left: 4px solid var(--secondary-green);
+  border-radius: var(--radius-sm);
+  padding: 1.1rem 1.35rem;
+  margin: 1.25rem 0;
+  color: var(--text-main);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.fs-info-panel h4 {
+  margin: 0 0 0.45rem 0;
+  font-family: var(--font-heading);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--primary-forest);
+}
+
+/* ---- Streamlit Tabs Override ---- */
+.stTabs [data-baseweb="tab-list"] {
+  gap: 6px !important;
+  background: #EAF4EC !important;
+  padding: 5px !important;
+  border-radius: var(--radius-md) !important;
+  border: 1px solid #D2E9D7 !important;
+}
+
+.stTabs [data-baseweb="tab"] {
+  border-radius: var(--radius-sm) !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 600 !important;
+  font-size: 0.88rem !important;
+  padding: 0.55rem 1.15rem !important;
+  color: #4A6B56 !important;
+  border: none !important;
+  transition: all var(--transition-fast) !important;
+}
+
+.stTabs [aria-selected="true"] {
+  background: var(--primary-forest) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 6px rgba(20, 83, 45, 0.25) !important;
+}
+
+/* Metric component override */
+[data-testid="stMetric"] {
+  background: var(--white) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: var(--radius-md) !important;
+  padding: 1rem 1.25rem !important;
+  box-shadow: var(--shadow-xs) !important;
+}
+
+[data-testid="stMetricLabel"] {
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  color: var(--text-muted) !important;
+}
+
+[data-testid="stMetricValue"] {
+  font-family: var(--font-heading) !important;
+  color: var(--text-main) !important;
+  font-weight: 800 !important;
+}

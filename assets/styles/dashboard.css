@@ -1,0 +1,142 @@
+/* ============================================================
+   FarmSathi Pro – Dashboard Stylesheet
+   Hero Banners, Action Cards & Activity Grids
+   ============================================================ */
+
+/* ---- Hero Welcome Banner ---- */
+.fs-hero-banner {
+  background: linear-gradient(135deg, #14532D 0%, #166534 65%, #15803D 100%);
+  border-radius: var(--radius-lg);
+  padding: 2.2rem 2.4rem;
+  margin-bottom: 1.5rem;
+  color: var(--white);
+  box-shadow: 0 10px 25px -5px rgba(20, 83, 45, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+
+.fs-hero-banner::after {
+  content: '🌿';
+  position: absolute;
+  right: 2rem;
+  bottom: -1rem;
+  font-size: 8rem;
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+.fs-hero-title {
+  font-family: var(--font-heading);
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.45rem 0;
+  color: #FFFFFF;
+}
+
+.fs-hero-subtitle {
+  font-size: 0.98rem;
+  color: #BBF7D0;
+  max-width: 650px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.fs-hero-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(8px);
+  padding: 0.3rem 0.75rem;
+  border-radius: var(--radius-full);
+  margin-bottom: 0.8rem;
+  color: #F0FDF4;
+}
+
+/* ---- Quick Action Cards ---- */
+.fs-action-card {
+  background: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1.4rem 1.2rem;
+  text-align: center;
+  transition: all var(--transition-normal);
+  box-shadow: var(--shadow-xs);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.fs-action-card:hover {
+  border-color: var(--secondary-green);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-3px);
+}
+
+.fs-action-icon {
+  font-size: 2.3rem;
+  margin-bottom: 0.65rem;
+}
+
+.fs-action-title {
+  font-family: var(--font-heading);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 0.25rem;
+}
+
+.fs-action-desc {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* ---- Recent Activity Item ---- */
+.fs-activity-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.45rem;
+  background: var(--white);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  transition: all var(--transition-fast);
+}
+
+.fs-activity-item:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+
+.fs-activity-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.fs-activity-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+}
+
+.fs-activity-result {
+  font-family: var(--font-heading);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--primary-forest);
+  text-align: right;
+}
+
+.fs-activity-date {
+  font-size: 0.72rem;
+  color: #94A3B8;
+  text-align: right;
+}
