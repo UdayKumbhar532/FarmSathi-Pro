@@ -20,51 +20,128 @@
   box-shadow: 4px 0 24px rgba(10, 45, 24, 0.15) !important;
 }
 
-[data-testid="stSidebar"] * {
-  color: #FFFFFF !important;
-}
-
 [data-testid="stSidebarNav"] {
   display: none !important;
 }
 
-/* Sidebar navigation buttons */
-div[data-testid="stSidebar"] div[data-testid="stButton"] > button {
-  background: transparent !important;
-  border: 1px solid transparent !important;
+/* Sidebar navigation buttons - Secondary (Inactive) */
+[data-testid="stSidebar"] .stButton > button[kind="secondary"],
+[data-testid="stSidebar"] .stButton > button:not([kind="primary"]) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: var(--radius-sm) !important;
-  color: #E2E8F0 !important;
+  color: #F1F5F9 !important;
   font-family: var(--font-heading) !important;
   font-weight: 500 !important;
   font-size: 0.92rem !important;
-  padding: 0.65rem 0.9rem !important;
+  padding: 0.65rem 0.95rem !important;
   text-align: left !important;
   display: flex !important;
   justify-content: flex-start !important;
   align-items: center !important;
   width: 100% !important;
   transition: all var(--transition-fast) !important;
+  margin-bottom: 0.25rem !important;
   box-shadow: none !important;
 }
 
-div[data-testid="stSidebar"] div[data-testid="stButton"] > button:hover {
-  background: rgba(255, 255, 255, 0.09) !important;
-  border-color: rgba(255, 255, 255, 0.15) !important;
+[data-testid="stSidebar"] .stButton > button[kind="secondary"]:hover,
+[data-testid="stSidebar"] .stButton > button:not([kind="primary"]):hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
   color: #FFFFFF !important;
-  transform: translateX(4px);
+  transform: translateX(4px) !important;
 }
 
-/* Top Bar Container */
-.fs-topbar {
-  background: var(--white);
+/* Sidebar navigation buttons - Primary (Active Page) */
+[data-testid="stSidebar"] .stButton > button[kind="primary"] {
+  background: linear-gradient(90deg, #166534 0%, #15803D 100%) !important;
+  border: 1px solid #4ADE80 !important;
+  border-left: 4px solid #4ADE80 !important;
+  border-radius: var(--radius-sm) !important;
+  color: #FFFFFF !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 700 !important;
+  font-size: 0.92rem !important;
+  padding: 0.65rem 0.95rem !important;
+  text-align: left !important;
+  display: flex !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  width: 100% !important;
+  margin-bottom: 0.25rem !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+  transform: translateX(3px) !important;
+}
+
+/* ---- Top Horizontal Menu Bar ---- */
+.fs-top-menubar-card {
+  background: #FFFFFF;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 0.9rem 1.4rem;
+  padding: 0.6rem 0.8rem;
   margin-bottom: 1.5rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   box-shadow: var(--shadow-xs);
+}
+
+.fs-top-menubar-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--secondary-green);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.45rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Top menu buttons - Secondary (Inactive) */
+.fs-top-menubar-card .stButton > button[kind="secondary"],
+.fs-top-menubar-card .stButton > button:not([kind="primary"]) {
+  background: #F8FAFC !important;
+  border: 1px solid #E2E8F0 !important;
+  border-radius: var(--radius-sm) !important;
+  color: #334155 !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 600 !important;
+  font-size: 0.82rem !important;
+  padding: 0.45rem 0.5rem !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 38px !important;
+  box-shadow: none !important;
+  transition: all var(--transition-fast) !important;
+}
+
+.fs-top-menubar-card .stButton > button[kind="secondary"]:hover,
+.fs-top-menubar-card .stButton > button:not([kind="primary"]):hover {
+  background: #ECFDF5 !important;
+  border-color: #86EFAC !important;
+  color: var(--primary-forest) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Top menu buttons - Primary (Active Page) */
+.fs-top-menubar-card .stButton > button[kind="primary"] {
+  background: linear-gradient(180deg, #166534 0%, #14532D 100%) !important;
+  border: 1px solid #14532D !important;
+  border-radius: var(--radius-sm) !important;
+  color: #FFFFFF !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 700 !important;
+  font-size: 0.82rem !important;
+  padding: 0.45rem 0.5rem !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 38px !important;
+  box-shadow: 0 2px 6px rgba(20, 83, 45, 0.25) !important;
 }
 
 /* Breadcrumb */

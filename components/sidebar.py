@@ -56,36 +56,17 @@ def render_sidebar() -> None:
         # ── Navigation Items ───────────────────────────
         for icon, label, key in NAV_ITEMS:
             is_active = (current == key)
-            
-            # Button styling via container or inline marker
-            prefix = "● " if is_active else ""
             button_label = f"{icon}  {label}"
 
             if st.button(
                 button_label,
                 key=f"nav_{key}",
+                type="primary" if is_active else "secondary",
                 use_container_width=True,
             ):
-                st.session_state["current_page"] = key
-                st.rerun()
-
-            # Dynamic active style injection for the button
-            if is_active:
-                st.markdown(
-                    f"""<style>
-                    div[data-testid="stSidebar"] div[data-testid="stButton"]:has(button[key="nav_{key}"]) > button {{
-                        background: linear-gradient(90deg, rgba(34, 197, 94, 0.28) 0%, rgba(34, 197, 94, 0.1) 100%) !important;
-                        border-left: 4px solid #4ADE80 !important;
-                        border-top: 1px solid rgba(255,255,255,0.12) !important;
-                        border-right: 1px solid rgba(255,255,255,0.08) !important;
-                        border-bottom: 1px solid rgba(255,255,255,0.08) !important;
-                        color: #FFFFFF !important;
-                        font-weight: 700 !important;
-                        box-shadow: 0 2px 8px rgba(0,0,0,0.15) !important;
-                    }}
-                    </style>""",
-                    unsafe_allow_html=True,
-                )
+                if not is_active:
+                    st.session_state["current_page"] = key
+                    st.rerun()
 
         # ── Divider ───────────────────────────────────
         st.markdown(

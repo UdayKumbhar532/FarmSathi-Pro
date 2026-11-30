@@ -75,10 +75,9 @@
     padding: 0.85rem 1rem;
   }
 
-  /* Adjust grid containers */
-  [data-testid="column"] {
-    min-width: 100% !important;
-    margin-bottom: 0.5rem;
+  .fs-top-menubar-card {
+    overflow-x: auto;
+    padding: 0.5rem;
   }
 }
 

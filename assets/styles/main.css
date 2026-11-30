@@ -61,11 +61,33 @@ html, body, [data-testid="stAppViewContainer"] {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Hide default Streamlit clutter */
+/* Hide default Streamlit clutter but KEEP header functional for sidebar toggle */
 #MainMenu { visibility: hidden !important; }
 footer    { visibility: hidden !important; }
-header    { visibility: hidden !important; }
 [data-testid="stDecoration"] { display: none !important; }
+
+/* Keep header transparent so the sidebar collapse/expand toggle is always accessible */
+header[data-testid="stHeader"] {
+  background: transparent !important;
+  color: var(--primary-forest) !important;
+  z-index: 99 !important;
+}
+
+/* Prominently style the sidebar expand/collapse button */
+[data-testid="stSidebarCollapseButton"] button {
+  color: var(--primary-forest) !important;
+  background: #FFFFFF !important;
+  border-radius: var(--radius-sm) !important;
+  border: 1px solid var(--border-color) !important;
+  box-shadow: var(--shadow-sm) !important;
+  transition: all var(--transition-fast) !important;
+}
+
+[data-testid="stSidebarCollapseButton"] button:hover {
+  background: var(--light-green) !important;
+  color: var(--primary-forest) !important;
+  border-color: var(--accent-green) !important;
+}
 
 /* Scrollbar Styling */
 ::-webkit-scrollbar {
