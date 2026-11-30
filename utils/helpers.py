@@ -1,6 +1,6 @@
 """
 FarmSathi Pro – General Helpers
-Loads all modular stylesheets, provides visual helper functions & branding
+Loads all modular stylesheets, JS interactive script, provides visual helper functions & branding
 """
 from __future__ import annotations
 import streamlit as st
@@ -8,8 +8,10 @@ import pathlib
 
 
 def load_css() -> None:
-    """Inject all modular CSS stylesheets into the Streamlit app."""
+    """Inject all modular CSS stylesheets and client interaction scripts into Streamlit."""
     styles_dir = pathlib.Path(__file__).parent.parent / "assets" / "styles"
+    scripts_dir = pathlib.Path(__file__).parent.parent / "assets" / "scripts"
+
     css_files = [
         "main.css",
         "layout.css",
@@ -27,6 +29,13 @@ def load_css() -> None:
 
     if combined_css:
         st.markdown(f"<style>{''.join(combined_css)}</style>", unsafe_allow_html=True)
+
+    # Load interactive JavaScript if present
+    js_path = scripts_dir / "interactions.js"
+    if js_path.exists():
+        with open(js_path, "r", encoding="utf-8") as f:
+            js_content = f.read()
+        st.markdown(f"<script>{js_content}</script>", unsafe_allow_html=True)
 
 
 def demo_banner(message: str = "⚠️ Demo Data – This result is for frontend demonstration only. Real predictions will be available after Phase 2 backend integration.") -> None:
