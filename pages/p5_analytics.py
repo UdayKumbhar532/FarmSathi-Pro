@@ -6,6 +6,7 @@ Verified Phase 3 Machine Learning evaluation across all six trained regression a
 from __future__ import annotations
 
 import os
+import html
 import json
 from typing import Any, Dict, List, Optional
 
@@ -42,6 +43,67 @@ def _load_optional_json(path: str, label: str) -> tuple[Optional[Dict[str, Any]]
         return None, log_ui_error(f"{label} JSON load", exc, f"Failed to parse {label} file.")
 
 
+def _build_algorithm_card_html(
+    name: str,
+    val_mae: float,
+    val_r2: float,
+    test_mae: float,
+    test_rmse: float,
+    test_r2: float,
+    test_wape: Optional[float],
+    train_time_s: Optional[float],
+    unit_label: str,
+    is_selected: bool = False,
+) -> str:
+    """Return flat, indentation-free HTML for an algorithm evaluation card."""
+    safe_name = html.escape(str(name), quote=True)
+    safe_unit = html.escape(str(unit_label), quote=True)
+    badge_html = (
+        '<span class="fs-badge fs-badge-green">★ Selected Production Model</span>'
+        if is_selected
+        else ""
+    )
+    card_cls = "fs-algo-card fs-algo-card--selected" if is_selected else "fs-algo-card"
+    wape_str = f"{test_wape:.2f}%" if test_wape is not None else "N/A"
+    time_str = f"{train_time_s:.2f}s" if train_time_s is not None else "N/A"
+
+    return "".join([
+        f'<div class="{card_cls}">',
+        '<div class="fs-algo-card__header">',
+        f'<span class="fs-algo-card__title">{safe_name}</span>',
+        badge_html,
+        "</div>",
+        '<div class="fs-algo-card__section">Holdout Test Metrics</div>',
+        '<div class="fs-algo-card__row">',
+        '<span class="fs-algo-card__label">Test MAE</span>',
+        f'<span class="fs-algo-card__value">{test_mae:,.4f} {safe_unit}</span>',
+        "</div>",
+        '<div class="fs-algo-card__row">',
+        '<span class="fs-algo-card__label">Test RMSE</span>',
+        f'<span class="fs-algo-card__value">{test_rmse:,.4f} {safe_unit}</span>',
+        "</div>",
+        '<div class="fs-algo-card__row">',
+        '<span class="fs-algo-card__label">Test R²</span>',
+        f'<span class="fs-algo-card__value fs-algo-card__value--accent">{test_r2:.4f}</span>',
+        "</div>",
+        '<div class="fs-algo-card__row">',
+        '<span class="fs-algo-card__label">Test WAPE</span>',
+        f'<span class="fs-algo-card__value">{wape_str}</span>',
+        "</div>",
+        '<div class="fs-algo-card__divider"></div>',
+        '<div class="fs-algo-card__section">Validation &amp; Compute</div>',
+        '<div class="fs-algo-card__row fs-algo-card__row--muted">',
+        '<span class="fs-algo-card__label">Val MAE / Val R²</span>',
+        f'<span class="fs-algo-card__value--sub">{val_mae:,.4f} / {val_r2:.4f}</span>',
+        "</div>",
+        '<div class="fs-algo-card__row fs-algo-card__row--muted">',
+        '<span class="fs-algo-card__label">Train Time</span>',
+        f'<span class="fs-algo-card__value--sub">{time_str}</span>',
+        "</div>",
+        "</div>",
+    ])
+
+
 def _render_algorithm_card(
     name: str,
     val_mae: float,
@@ -55,77 +117,44 @@ def _render_algorithm_card(
     is_selected: bool = False,
 ) -> None:
     """Render an authentic 6-model evaluation card preserving the SaaS card aesthetic."""
-    badge_html = (
-        '<span class="fs-badge fs-badge-green" style="margin-left:0.4rem;">★ Selected Production Model</span>'
-        if is_selected
-        else ""
-    )
-    border_style = (
-        "border: 2px solid #166534; box-shadow: 0 4px 14px rgba(22, 101, 52, 0.12);"
-        if is_selected
-        else "border: 1px solid #E5E7EB;"
-    )
-    wape_str = f"{test_wape:.2f}%" if test_wape is not None else "N/A"
-    time_str = f"{train_time_s:.2f}s" if train_time_s is not None else "N/A"
-
     st.markdown(
-        f"""<div style="background:#FFFFFF;border-radius:12px;padding:1.15rem;{border_style}margin-bottom:0.75rem;height:100%;">
-        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:0.96rem;font-weight:700;color:#172B22;margin-bottom:0.75rem;display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;">
-          <span>{name}</span>
-          {badge_html}
-        </div>
-        <div style="font-size:0.72rem;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.25rem;">Holdout Test Metrics</div>
-        <div style="display:flex;justify-content:space-between;padding:0.2rem 0;font-size:0.84rem;">
-          <span style="color:#64748B;">Test MAE</span>
-          <span style="font-weight:700;color:#172B22;">{test_mae:,.4f} {unit_label}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;padding:0.2rem 0;font-size:0.84rem;">
-          <span style="color:#64748B;">Test RMSE</span>
-          <span style="font-weight:700;color:#172B22;">{test_rmse:,.4f} {unit_label}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;padding:0.2rem 0;font-size:0.84rem;">
-          <span style="color:#64748B;">Test R²</span>
-          <span style="font-weight:700;color:#166534;">{test_r2:.4f}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;padding:0.2rem 0;font-size:0.84rem;">
-          <span style="color:#64748B;">Test WAPE</span>
-          <span style="font-weight:700;color:#172B22;">{wape_str}</span>
-        </div>
-        <div style="height:1px;background:#F1F5F9;margin:0.45rem 0;"></div>
-        <div style="font-size:0.72rem;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.2rem;">Validation & Compute</div>
-        <div style="display:flex;justify-content:space-between;padding:0.18rem 0;font-size:0.81rem;">
-          <span style="color:#64748B;">Val MAE / Val R²</span>
-          <span style="font-weight:600;color:#334155;">{val_mae:,.4f} / {val_r2:.4f}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;padding:0.18rem 0;font-size:0.81rem;">
-          <span style="color:#64748B;">Train Time</span>
-          <span style="font-weight:600;color:#334155;">{time_str}</span>
-        </div>
-        </div>""",
+        _build_algorithm_card_html(
+            name=name,
+            val_mae=val_mae,
+            val_r2=val_r2,
+            test_mae=test_mae,
+            test_rmse=test_rmse,
+            test_r2=test_r2,
+            test_wape=test_wape,
+            train_time_s=train_time_s,
+            unit_label=unit_label,
+            is_selected=is_selected,
+        ),
         unsafe_allow_html=True,
     )
 
 
 def _render_cards_grid(df_models: pd.DataFrame, selected_name: str, unit_label: str) -> None:
-    """Render 6 algorithm evaluation cards in a clean 3x2 grid."""
-    rows_list = df_models.to_dict("records")
-    for row_start in range(0, len(rows_list), 3):
-        chunk = rows_list[row_start:row_start + 3]
-        cols = st.columns(3, gap="small")
-        for col, m in zip(cols, chunk):
-            with col:
-                _render_algorithm_card(
-                    name=m["Model"],
-                    val_mae=float(m["Val_MAE"]),
-                    val_r2=float(m["Val_R2"]),
-                    test_mae=float(m["Test_MAE"]),
-                    test_rmse=float(m["Test_RMSE"]),
-                    test_r2=float(m["Test_R2"]),
-                    test_wape=float(m["Test_WAPE"]) if pd.notna(m.get("Test_WAPE")) else None,
-                    train_time_s=float(m["Train_Time_S"]) if pd.notna(m.get("Train_Time_S")) else None,
-                    unit_label=unit_label,
-                    is_selected=(m["Model"] == selected_name),
-                )
+    """Render all 6 algorithm evaluation cards inside a responsive CSS grid."""
+    cards_html = [
+        _build_algorithm_card_html(
+            name=m["Model"],
+            val_mae=float(m["Val_MAE"]),
+            val_r2=float(m["Val_R2"]),
+            test_mae=float(m["Test_MAE"]),
+            test_rmse=float(m["Test_RMSE"]),
+            test_r2=float(m["Test_R2"]),
+            test_wape=float(m["Test_WAPE"]) if pd.notna(m.get("Test_WAPE")) else None,
+            train_time_s=float(m["Train_Time_S"]) if pd.notna(m.get("Train_Time_S")) else None,
+            unit_label=unit_label,
+            is_selected=(m["Model"] == selected_name),
+        )
+        for m in df_models.to_dict("records")
+    ]
+    st.markdown(
+        f'<div class="fs-algo-grid">{"".join(cards_html)}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def _render_yield_tab(
@@ -139,12 +168,14 @@ def _render_yield_tab(
     test_n = int(yield_raw.get("test_samples", 0))
 
     st.markdown(
-        f"""<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:0.8rem 1rem;margin-bottom:1rem;color:#166534;font-size:0.88rem;">
-        <b>Yield Regression Pipeline (MT/ha):</b> Positive-yield prediction across 9 approved crops using temporal split:
-        <b>Train (1997–2011):</b> {train_n:,} rows &nbsp;|&nbsp;
-        <b>Validation (2012–2013):</b> {val_n:,} rows &nbsp;|&nbsp;
-        <b>Holdout Test (2014):</b> {test_n:,} rows (0 zero-yield cases; 230 historical zero cases isolated).
-        </div>""",
+        "".join([
+            '<div class="fs-pipeline-banner">',
+            '<b>Yield Regression Pipeline (MT/ha):</b> Positive-yield prediction across 9 approved crops using temporal split: ',
+            f'<b>Train (1997–2011):</b> {train_n:,} rows &nbsp;|&nbsp; ',
+            f'<b>Validation (2012–2013):</b> {val_n:,} rows &nbsp;|&nbsp; ',
+            f'<b>Holdout Test (2014):</b> {test_n:,} rows (0 zero-yield cases; 230 historical zero cases isolated).',
+            '</div>',
+        ]),
         unsafe_allow_html=True,
     )
 
@@ -280,12 +311,14 @@ def _render_price_tab(
     unseen_n = int(price_raw.get("test_unseen_market_samples", 0))
 
     st.markdown(
-        f"""<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:0.8rem 1rem;margin-bottom:1rem;color:#166534;font-size:0.88rem;">
-        <b>Price Regression Pipeline (₹/quintal):</b> Chronological split with strictly prior lags (zero future leakage):
-        <b>Train (≤ Aug 2025):</b> {train_n:,} rows &nbsp;|&nbsp;
-        <b>Validation (Sep–Dec 2025):</b> {val_n:,} rows &nbsp;|&nbsp;
-        <b>Full Holdout Test (Jan–Apr 2026):</b> {test_n:,} rows ({known_n:,} known markets, {unseen_n:,} unseen APMC-suffixed markets).
-        </div>""",
+        "".join([
+            '<div class="fs-pipeline-banner">',
+            '<b>Price Regression Pipeline (₹/quintal):</b> Chronological split with strictly prior lags (zero future leakage): ',
+            f'<b>Train (≤ Aug 2025):</b> {train_n:,} rows &nbsp;|&nbsp; ',
+            f'<b>Validation (Sep–Dec 2025):</b> {val_n:,} rows &nbsp;|&nbsp; ',
+            f'<b>Full Holdout Test (Jan–Apr 2026):</b> {test_n:,} rows ({known_n:,} known markets, {unseen_n:,} unseen APMC-suffixed markets).',
+            '</div>',
+        ]),
         unsafe_allow_html=True,
     )
 
@@ -472,51 +505,23 @@ def render() -> None:
 
     # ── Metric Glossary Expander ──────────────────────────────────
     with st.expander("📘 Regression Evaluation Metrics Reference (Not Accuracy Percentages)", expanded=False):
-        m1, m2, m3, m4 = st.columns(4)
-        with m1:
-            st.markdown(
-                """<div class="fs-card" style="height:100%;">
-                <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;color:#14532D;font-size:1.0rem;">MAE</div>
-                <div style="font-size:0.78rem;color:#64748B;font-weight:600;margin-bottom:0.35rem;">Mean Absolute Error</div>
-                <div style="font-size:0.82rem;color:#172B22;line-height:1.45;">
-                  Average absolute error magnitude in natural units (MT/ha or ₹/qtl). Lower is better.
-                </div>
-                </div>""",
-                unsafe_allow_html=True,
-            )
-        with m2:
-            st.markdown(
-                """<div class="fs-card" style="height:100%;">
-                <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;color:#14532D;font-size:1.0rem;">RMSE</div>
-                <div style="font-size:0.78rem;color:#64748B;font-weight:600;margin-bottom:0.35rem;">Root Mean Squared Error</div>
-                <div style="font-size:0.82rem;color:#172B22;line-height:1.45;">
-                  Penalizes large outlier errors more strongly than MAE. Expressed in target units. Lower is better.
-                </div>
-                </div>""",
-                unsafe_allow_html=True,
-            )
-        with m3:
-            st.markdown(
-                """<div class="fs-card" style="height:100%;">
-                <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;color:#14532D;font-size:1.0rem;">R² Score</div>
-                <div style="font-size:0.78rem;color:#64748B;font-weight:600;margin-bottom:0.35rem;">Coefficient of Determination</div>
-                <div style="font-size:0.82rem;color:#172B22;line-height:1.45;">
-                  Proportion of target variance explained by features. <b>R² is not an accuracy percentage.</b>
-                </div>
-                </div>""",
-                unsafe_allow_html=True,
-            )
-        with m4:
-            st.markdown(
-                """<div class="fs-card" style="height:100%;">
-                <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;color:#14532D;font-size:1.0rem;">WAPE (%)</div>
-                <div style="font-size:0.78rem;color:#64748B;font-weight:600;margin-bottom:0.35rem;">Weighted Absolute % Error</div>
-                <div style="font-size:0.82rem;color:#172B22;line-height:1.45;">
-                  Sum of absolute errors divided by sum of actuals (defined when Σ|y| > 0; not strictly bounded by 100%).
-                </div>
-                </div>""",
-                unsafe_allow_html=True,
-            )
+        glossary_cards = [
+            ("MAE", "Mean Absolute Error", "Average absolute error magnitude in natural units (MT/ha or ₹/qtl). Lower is better."),
+            ("RMSE", "Root Mean Squared Error", "Penalizes large outlier errors more strongly than MAE. Expressed in target units. Lower is better."),
+            ("R² Score", "Coefficient of Determination", "Proportion of target variance explained by features. <b>R² is not an accuracy percentage.</b>"),
+            ("WAPE (%)", "Weighted Absolute % Error", "Sum of absolute errors divided by sum of actuals (defined when Σ|y| > 0; not strictly bounded by 100%)."),
+        ]
+        glossary_html = "".join(
+            "".join([
+                '<div class="fs-card">',
+                f'<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;color:#14532D;font-size:1.0rem;">{title}</div>',
+                f'<div style="font-size:0.78rem;color:#64748B;font-weight:600;margin-bottom:0.35rem;">{subtitle}</div>',
+                f'<div style="font-size:0.82rem;color:#172B22;line-height:1.45;">{desc}</div>',
+                "</div>",
+            ])
+            for title, subtitle, desc in glossary_cards
+        )
+        st.markdown(f'<div class="fs-glossary-grid">{glossary_html}</div>', unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
 

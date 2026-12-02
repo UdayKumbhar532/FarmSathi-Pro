@@ -4,13 +4,22 @@
    ============================================================ */
 
 /* ---- Main Container & Spacing ---- */
-.block-container {
+.block-container,
+[data-testid="stMainBlockContainer"] {
   padding-top: 1.25rem !important;
   padding-bottom: 3.5rem !important;
   padding-left: 2rem !important;
   padding-right: 2rem !important;
-  max-width: 1400px !important;
+  width: 100% !important;
+  max-width: 100% !important;
   margin: 0 auto !important;
+}
+
+.stTabs,
+[data-testid="stTabs"],
+.stTabs [data-baseweb="tab-panel"] {
+  width: 100% !important;
+  max-width: 100% !important;
 }
 
 /* ---- Sidebar Styling ---- */

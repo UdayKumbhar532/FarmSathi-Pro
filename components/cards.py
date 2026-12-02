@@ -23,14 +23,16 @@ def stat_card(
     safe_value = html.escape(str(value), quote=True)
     safe_color = html.escape(str(icon_color), quote=True)
     st.markdown(
-        f"""<div class="fs-stat-card">
-        <div class="fs-stat-icon {safe_color}">{safe_icon}</div>
-        <div style="flex: 1; min-width: 0;">
-          <div class="fs-stat-label">{safe_label}</div>
-          <div class="fs-stat-value">{safe_value}</div>
-          {delta_html}
-        </div>
-        </div>""",
+        "".join([
+            '<div class="fs-stat-card">',
+            f'<div class="fs-stat-icon {safe_color}">{safe_icon}</div>',
+            '<div style="flex: 1; min-width: 0;">',
+            f'<div class="fs-stat-label">{safe_label}</div>',
+            f'<div class="fs-stat-value">{safe_value}</div>',
+            delta_html,
+            "</div>",
+            "</div>",
+        ]),
         unsafe_allow_html=True,
     )
 
@@ -69,14 +71,16 @@ def result_card(title: str, value: str, unit: str = "", details: dict | None = N
     safe_value = html.escape(str(value), quote=True)
     safe_unit = html.escape(str(unit), quote=True)
     st.markdown(
-        f"""<div class="fs-result-card">
-        <div class="fs-result-title">{safe_title}</div>
-        <div style="display:flex;align-items:baseline;">
-          <span class="fs-result-value">{safe_value}</span>
-          <span class="fs-result-unit">{safe_unit}</span>
-        </div>
-        {detail_html}
-        </div>""",
+        "".join([
+            '<div class="fs-result-card">',
+            f'<div class="fs-result-title">{safe_title}</div>',
+            '<div style="display:flex;align-items:baseline;">',
+            f'<span class="fs-result-value">{safe_value}</span>',
+            f'<span class="fs-result-unit">{safe_unit}</span>',
+            "</div>",
+            detail_html,
+            "</div>",
+        ]),
         unsafe_allow_html=True,
     )
 
@@ -95,23 +99,25 @@ def algo_card(name: str, mae: float, rmse: float, r2: float, is_best: bool = Fal
     best_badge = '<span class="fs-badge fs-badge-green" style="margin-left:0.4rem;">★ Best Model</span>' if is_best else ""
     border_style = "border: 2px solid #166534; box-shadow: 0 4px 14px rgba(22, 101, 52, 0.12);" if is_best else "border: 1px solid #E5E7EB;"
     st.markdown(
-        f"""<div style="background:#FFFFFF;border-radius:12px;padding:1.25rem;{border_style}margin-bottom:0.75rem;">
-        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:0.98rem;font-weight:700;color:#172B22;margin-bottom:0.85rem;display:flex;align-items:center;justify-content:space-between;">
-          <span>{html.escape(str(name), quote=True)}</span>
-          {best_badge}
-        </div>
-        <div style="display:flex;justify-content:space-between;padding:0.25rem 0;font-size:0.84rem;">
-          <span style="color:#64748B;">MAE</span>
-          <span style="font-weight:700;color:#172B22;">{html.escape(str(mae), quote=True)}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;padding:0.25rem 0;font-size:0.84rem;">
-          <span style="color:#64748B;">RMSE</span>
-          <span style="font-weight:700;color:#172B22;">{html.escape(str(rmse), quote=True)}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;padding:0.25rem 0;font-size:0.84rem;">
-          <span style="color:#64748B;">R² Score</span>
-          <span style="font-weight:700;color:#166534;">{html.escape(str(r2), quote=True)}</span>
-        </div>
-        </div>""",
+        "".join([
+            f'<div style="background:#FFFFFF;border-radius:12px;padding:1.25rem;{border_style}margin-bottom:0.75rem;">',
+            '<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-size:0.98rem;font-weight:700;color:#172B22;margin-bottom:0.85rem;display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;">',
+            f"<span>{html.escape(str(name), quote=True)}</span>",
+            best_badge,
+            "</div>",
+            '<div style="display:flex;justify-content:space-between;padding:0.25rem 0;font-size:0.84rem;">',
+            '<span style="color:#64748B;">MAE</span>',
+            f'<span style="font-weight:700;color:#172B22;">{html.escape(str(mae), quote=True)}</span>',
+            "</div>",
+            '<div style="display:flex;justify-content:space-between;padding:0.25rem 0;font-size:0.84rem;">',
+            '<span style="color:#64748B;">RMSE</span>',
+            f'<span style="font-weight:700;color:#172B22;">{html.escape(str(rmse), quote=True)}</span>',
+            "</div>",
+            '<div style="display:flex;justify-content:space-between;padding:0.25rem 0;font-size:0.84rem;">',
+            '<span style="color:#64748B;">R² Score</span>',
+            f'<span style="font-weight:700;color:#166534;">{html.escape(str(r2), quote=True)}</span>',
+            "</div>",
+            "</div>",
+        ]),
         unsafe_allow_html=True,
     )
