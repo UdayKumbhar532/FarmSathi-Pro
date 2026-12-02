@@ -2,7 +2,7 @@
 FarmSathi Pro – Main Application Entry Point
 ============================================
 Run:  streamlit run app.py
-Phase 1 – Frontend (Demo Data Only)
+Phase 4 – Full ML, SQLite History & Market Analytics Integration
 """
 from __future__ import annotations
 import streamlit as st
@@ -16,7 +16,7 @@ st.set_page_config(
     menu_items={
         "Get Help":     None,
         "Report a bug": None,
-        "About":        "FarmSathi Pro – AI-Powered Agricultural Intelligence Platform · Phase 1",
+        "About":        "FarmSathi Pro – AI-Powered Agricultural Intelligence Platform · Phase 4",
     },
 )
 

@@ -1,0 +1,107 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 STEP 4.3D — REPORTS PAGE INTEGRATION REPORT
+================================================================================
+Report Date: December 1, 2026
+Target Page: pages/p7_reports.py
+Artifact Location: datasets/reports/phase4_reports_integration_report.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+Phase 4 Step 4.3D integrated pages/p7_reports.py with the persistent SQLite
+prediction history service, verified Phase 3 model evaluation JSONs, and the
+processed Agmarknet mandi price dataset.
+
+All mock report helpers (SAMPLE_YIELD_RESULTS, SAMPLE_PRICE_RESULTS,
+get_price_forecast, YIELD_MODEL_METRICS, PRICE_MODEL_METRICS, and demo_banner)
+were completely removed. Five authentic report categories with structured CSV
+downloads are now supported, with explicit empty-state handling when zero user
+predictions exist and independent error handling for missing or corrupted files.
+
+No trained models were modified or retrained, and no completed Dashboard,
+History, or Model Analytics functionality was changed.
+
+--------------------------------------------------------------------------------
+2. FILES MODIFIED & CREATED
+--------------------------------------------------------------------------------
+Modified Files:
+  1. pages/p7_reports.py
+     - Removed all imports from utils/sample_data.py and demo_banner().
+     - Connected services/history_service.py and services/dashboard_service.py.
+     - Implemented 5 real report tabs & CSV downloads:
+       * Tab A: Crop Yield Report (actual SQLite Yield records, MT/ha,
+                Estimated Production status where cultivated area is stored).
+       * Tab B: Crop Price Report (actual SQLite Price records, ₹/quintal,
+                APMC market, and model name).
+       * Tab C: Prediction History Report (filtered by type, crop, date range).
+       * Tab D: Model Performance Report (6+6 algorithms, Train/Val/Test counts,
+                strict separation of Full-Test 102,968 vs Common-Subset 92,028).
+       * Tab E: Agricultural Market Summary (genuine statistics across 3,157,735
+                historical Agmarknet records; explicit historical disclaimer).
+
+Created Test Suite:
+  2. scripts/test_p7_reports_integration.py
+     - Automated Streamlit AppTest + CSV integrity suite covering all 8 test
+       requirements plus static mock-removal audit.
+
+--------------------------------------------------------------------------------
+3. REPORT FORMATS & CONNECTED DATA SOURCES
+--------------------------------------------------------------------------------
+  A. Crop Yield Report (`farmsathi_crop_yield_report_YYYY-MM-DD.csv`)
+     - Source: SQLite `predictions` table (`prediction_type = 'Yield'`).
+     - Columns: Prediction ID, Crop, State, District, Prediction Date,
+       Predicted Yield (MT/ha), Unit, Estimated Production (MT), Model Name,
+       Submitted At (UTC).
+
+  B. Crop Price Report (`farmsathi_crop_price_report_YYYY-MM-DD.csv`)
+     - Source: SQLite `predictions` table (`prediction_type = 'Price'`).
+     - Columns: Prediction ID, Commodity / Crop, State, District, Market / APMC,
+       Prediction Date, Predicted Modal Price (₹/quintal), Unit,
+       Model / Method Used, Submitted At (UTC).
+
+  C. Prediction History Report (`farmsathi_prediction_history_report_YYYY-MM-DD.csv`)
+     - Source: SQLite `predictions` table filtered by Type, Crop, and Date Range.
+     - Columns: Prediction ID, Prediction Type, Crop, State, District,
+       Market / APMC, Prediction Date, Predicted Value, Unit, Model Name,
+       Submitted At (UTC).
+
+  D. Model Performance Report (`farmsathi_model_evaluation_YYYY-MM-DD.csv`)
+     - Sources: crop_yield_model_metrics.json, crop_price_model_metrics.json,
+       model_evaluation_audit.json, and Phase 3 baseline JSONs.
+     - Sections: Yield Models (6 algorithms + Hierarchical Baseline, Test=3,114),
+       Price Full-Test (6 algorithms, Test=102,968), Price Common Subset
+       (92,028 records with Lag-1 Persistence Baseline).
+
+  E. Agricultural Market Summary (`farmsathi_agricultural_market_summary_YYYY-MM-DD.csv`)
+     - Source: datasets/processed/mandi_prices_selected_crops.parquet.
+     - Metrics: 3,157,735 records (2015-01-01 to 2026-04-20), 33 states, 607
+       districts, 5,571 markets, all-years & 2026 median modal prices, and
+       commodity-wise summary across 9 approved commodities.
+
+--------------------------------------------------------------------------------
+4. TEST RESULTS (scripts/test_p7_reports_integration.py)
+--------------------------------------------------------------------------------
+Suite Result: 9/9 PASSED (Covering all 8 requirements), 0 FAILED
+
+  [PASS] 0. Static audit: zero sample_data or mock report generators remain
+  [PASS] 7a. Empty database renders clean empty states & omits fake CSV downloads
+  [PASS] 1. Crop Yield report generation & CSV export (Rice, Warangal, MT/ha)
+  [PASS] 2. Crop Price report generation & CSV export (Onion, Lasalgaon, ₹/qtl)
+  [PASS] 3. Prediction History filtered display & CSV export (Type/Crop/Date)
+  [PASS] 4. Model Performance report (6+6 algos, sample counts, subset separation, CSV)
+  [PASS] 5-6. Agricultural Market Summary & CSV content integrity verified (9 crops)
+  [PASS] 7b. Missing dataset, missing metrics, & corrupt DB handled safely (st.error)
+  [PASS] 8. Full application navigation across all 8 sidebar routes (0 exceptions).
+
+--------------------------------------------------------------------------------
+5. UNRESOLVED LIMITATIONS
+--------------------------------------------------------------------------------
+  1. Cultivated Area in Stored Yield Summary Records:
+     The shared SQLite `predictions` table stores `predicted_value` (MT/ha)
+     without farmer plot size (`user_farm_area_ha`). Consequently, exported
+     historical Yield reports denote `Estimated Production (MT)` as
+     `"N/A (Cultivated area not stored in summary DB)"` rather than inventing
+     or assuming farm area.
+  2. Remaining Unintegrated Page:
+     pages/p4_market.py (Market Insights) remains outside Step 4.3D scope.
+================================================================================

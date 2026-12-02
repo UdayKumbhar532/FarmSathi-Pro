@@ -1,0 +1,238 @@
+================================================================================
+              FARMSATHI PRO: CROP YIELD DATA QUALITY REPORT
+================================================================================
+Source File     : datasets/raw/District-wise, season-wise crop production statistics from 1997.csv
+Inspection Mode : Read-Only (Non-destructive)
+Total Records   : 246,091
+Total Columns   : 7
+================================================================================
+
+1. DATASET DIMENSIONS
+--------------------------------------------------------------------------------
+  * Total Rows    : 246,091
+  * Total Columns : 7
+
+2. COLUMN NAMES & DATA TYPES
+--------------------------------------------------------------------------------
+  Column Name        | Data Type    | Unique Values   | Missing Records    | Missing (%)
+  -------------------+--------------+-----------------+--------------------+-------------
+  State_Name         | str          | 33              | 0                  | 0.00%
+  District_Name      | str          | 646             | 0                  | 0.00%
+  Crop_Year          | int64        | 19              | 0                  | 0.00%
+  Season             | str          | 6               | 0                  | 0.00%
+  Crop               | str          | 124             | 0                  | 0.00%
+  Area               | float64      | 38,442          | 0                  | 0.00%
+  Production         | float64      | 51,628          | 3,730              | 1.52%
+
+3. CROP YEAR RANGE
+--------------------------------------------------------------------------------
+  * Minimum Crop Year : 1997
+  * Maximum Crop Year : 2015
+  * Continuous Span   : 19 Years (1997 through 2015)
+
+4. RECORD DISTRIBUTION BY CROP YEAR
+--------------------------------------------------------------------------------
+  Crop Year  | Record Count   | Share (%)  | Active States   | Active Districts
+  -----------+----------------+------------+-----------------+-----------------
+  1997       | 8,899          |     3.62% | 23              | 473             
+  1998       | 11,533         |     4.69% | 27              | 495             
+  1999       | 12,515         |     5.09% | 28              | 514             
+  2000       | 13,658         |     5.55% | 31              | 543             
+  2001       | 13,361         |     5.43% | 31              | 542             
+  2002       | 16,671         |     6.77% | 32              | 565             
+  2003       | 17,287         |     7.02% | 32              | 580             
+  2004       | 14,117         |     5.74% | 33              | 585             
+  2005       | 13,799         |     5.61% | 33              | 590             
+  2006       | 14,328         |     5.82% | 32              | 579             
+  2007       | 14,526         |     5.90% | 32              | 602             
+  2008       | 14,550         |     5.91% | 30              | 579             
+  2009       | 14,116         |     5.74% | 28              | 549             
+  2010       | 14,065         |     5.72% | 30              | 580             
+  2011       | 14,071         |     5.72% | 25              | 521             
+  2012       | 13,410         |     5.45% | 24              | 517             
+  2013       | 13,650         |     5.55% | 24              | 506             
+  2014       | 10,973         |     4.46% | 22              | 427             
+  2015       | 562            |     0.23% | 2               | 34              
+
+5. GEOGRAPHIC COVERAGE (STATES & DISTRICTS)
+--------------------------------------------------------------------------------
+  * Total States / Union Territories : 33
+  * Total Unique Districts           : 646
+
+  State-wise District Coverage & Record Volume:
+    - Uttar Pradesh                    : 75 districts | 33,306 records (13.53%)
+    - Madhya Pradesh                   : 51 districts | 22,943 records ( 9.32%)
+    - Bihar                            : 38 districts | 18,885 records ( 7.67%)
+    - Maharashtra                      : 35 districts | 12,628 records ( 5.13%)
+    - Rajasthan                        : 33 districts | 12,514 records ( 5.09%)
+    - Tamil Nadu                       : 31 districts | 13,547 records ( 5.50%)
+    - Karnataka                        : 30 districts | 21,122 records ( 8.58%)
+    - Odisha                           : 30 districts | 13,575 records ( 5.52%)
+    - Chhattisgarh                     : 27 districts | 10,709 records ( 4.35%)
+    - Assam                            : 27 districts | 14,628 records ( 5.94%)
+    - Gujarat                          : 26 districts |  8,436 records ( 3.43%)
+    - Jharkhand                        : 24 districts |  1,266 records ( 0.51%)
+    - Punjab                           : 22 districts |  3,173 records ( 1.29%)
+    - Jammu and Kashmir                : 22 districts |  1,634 records ( 0.66%)
+    - Haryana                          : 21 districts |  5,875 records ( 2.39%)
+    - West Bengal                      : 18 districts |  9,613 records ( 3.91%)
+    - Arunachal Pradesh                : 18 districts |  2,546 records ( 1.03%)
+    - Kerala                           : 14 districts |  4,261 records ( 1.73%)
+    - Andhra Pradesh                   : 13 districts |  9,628 records ( 3.91%)
+    - Uttarakhand                      : 13 districts |  4,896 records ( 1.99%)
+    - Himachal Pradesh                 : 12 districts |  2,494 records ( 1.01%)
+    - Nagaland                         : 11 districts |  3,906 records ( 1.59%)
+    - Meghalaya                        : 11 districts |  2,867 records ( 1.17%)
+    - Telangana                        : 10 districts |  5,649 records ( 2.30%)
+    - Manipur                          :  9 districts |  1,267 records ( 0.51%)
+    - Mizoram                          :  8 districts |    957 records ( 0.39%)
+    - Tripura                          :  8 districts |  1,412 records ( 0.57%)
+    - Sikkim                           :  4 districts |    714 records ( 0.29%)
+    - Puducherry                       :  4 districts |    876 records ( 0.36%)
+    - Andaman and Nicobar Islands      :  3 districts |    203 records ( 0.08%)
+    - Goa                              :  2 districts |    208 records ( 0.08%)
+    - Chandigarh                       :  1 districts |     90 records ( 0.04%)
+    - Dadra and Nagar Haveli           :  1 districts |    263 records ( 0.11%)
+
+6. CROP DIVERSITY & COMMODITY DISTRIBUTION
+--------------------------------------------------------------------------------
+  * Total Unique Crop Categories Recorded : 124
+
+  Top 25 Most Frequent Crops in Dataset:
+     1. Rice                             : 15,104 records ( 6.14%)
+     2. Maize                            : 13,947 records ( 5.67%)
+     3. Moong(Green Gram)                : 10,318 records ( 4.19%)
+     4. Urad                             :  9,850 records ( 4.00%)
+     5. Sesamum                          :  9,046 records ( 3.68%)
+     6. Groundnut                        :  8,834 records ( 3.59%)
+     7. Sugarcane                        :  7,921 records ( 3.22%)
+     8. Wheat                            :  7,899 records ( 3.21%)
+     9. Rapeseed &Mustard                :  7,592 records ( 3.09%)
+    10. Arhar/Tur                        :  7,578 records ( 3.08%)
+    11. Gram                             :  7,361 records ( 2.99%)
+    12. Jowar                            :  7,065 records ( 2.87%)
+    13. Onion                            :  7,012 records ( 2.85%)
+    14. Potato                           :  6,931 records ( 2.82%)
+    15. Dry chillies                     :  6,489 records ( 2.64%)
+    16. Sunflower                        :  5,571 records ( 2.26%)
+    17. Bajra                            :  5,427 records ( 2.21%)
+    18. Small millets                    :  4,652 records ( 1.89%)
+    19. Peas & beans (Pulses)            :  4,524 records ( 1.84%)
+    20. Cotton(lint)                     :  4,518 records ( 1.84%)
+    21. Linseed                          :  4,405 records ( 1.79%)
+    22. Masoor                           :  4,224 records ( 1.72%)
+    23. Turmeric                         :  4,202 records ( 1.71%)
+    24. Barley                           :  4,199 records ( 1.71%)
+    25. Sweet potato                     :  4,198 records ( 1.71%)
+
+7. AVAILABILITY OF THE 9 TARGET CROPS
+--------------------------------------------------------------------------------
+  Target Crop        | Status       | Matched Name in Dataset    | Record Count   | Share (%)
+  -------------------+--------------+----------------------------+----------------+-----------
+  Rice               | AVAILABLE    | Rice                       | 15,104         |     6.14%
+  Wheat              | AVAILABLE    | Wheat                      | 7,899          |     3.21%
+  Maize              | AVAILABLE    | Maize                      | 13,947         |     5.67%
+  Cotton(lint)       | AVAILABLE    | Cotton(lint)               | 4,518          |     1.84%
+  Soyabean           | AVAILABLE    | Soyabean                   | 3,212          |     1.31%
+  Arhar/Tur          | AVAILABLE    | Arhar/Tur                  | 7,578          |     3.08%
+  Potato             | AVAILABLE    | Potato                     | 6,931          |     2.82%
+  Onion              | AVAILABLE    | Onion                      | 7,012          |     2.85%
+  Tomato             | AVAILABLE    | Tomato                     | 368            |     0.15%
+  -------------------+--------------+----------------------------+----------------+-----------
+  TOTAL (9 Crops)    | ALL FOUND    | 9 Commodities Unified      | 66,569         |    27.05%
+
+8. MISSING VALUES AUDIT
+--------------------------------------------------------------------------------
+  Column Name        | Null Count     | Null (%)   | Integrity Assessment
+  -------------------+----------------+------------+------------------------------------
+  State_Name         | 0              |     0.00% | Complete (0% missing)
+  District_Name      | 0              |     0.00% | Complete (0% missing)
+  Crop_Year          | 0              |     0.00% | Complete (0% missing)
+  Season             | 0              |     0.00% | Complete (0% missing)
+  Crop               | 0              |     0.00% | Complete (0% missing)
+  Area               | 0              |     0.00% | Complete (0% missing)
+  Production         | 3,730          |     1.52% | Incomplete (3,730 records missing production data)
+
+  Key Observation: Missing data is strictly confined to 'Production' (3,730 nulls, 1.52%).
+  All categorical keys (State, District, Year, Season, Crop) and Area are 100% complete.
+
+9. DUPLICATE RECORDS AUDIT
+--------------------------------------------------------------------------------
+  * Identical Full-Row Duplicates (All 7 columns identical) : 0
+  * Composite Key Duplicates (State, District, Year, Season, Crop) : 0
+  Note: In agricultural censuses, multiple entries per district/season/crop may occur when
+  data is collected across different sub-blocks/varieties or updated reporting batches.
+
+10. NUMERICAL DISTRIBUTION: AREA & PRODUCTION
+--------------------------------------------------------------------------------
+  A. AREA (Hectares):
+     - Minimum        : 0.04 ha
+     - Maximum        : 8,580,100.00 ha
+     - Mean           : 12,002.82 ha
+     - Median         : 582.00 ha
+     - Zero Values    : 0 records (0.000%)
+     - Null Values    : 0 records
+     - Negative Values: 0 records
+
+  B. PRODUCTION (Metric Tonnes / Census Units):
+     - Minimum        : 0.00
+     - Maximum        : 1,250,800,000.00
+     - Mean           : 582,503.44
+     - Median         : 729.00
+     - Zero Values    : 3,523 records (1.43%)
+     - Null Values    : 3,730 records (1.52%)
+     - Negative Values: 0 records
+
+11. INCOMPLETE YEARS AND ANOMALOUS DATA VALUES
+--------------------------------------------------------------------------------
+  A. Year Incompleteness:
+     - Crop Year 2015 is severely truncated/partial: only 562 records across 2 states (34 districts).
+       (Compared with an annual average of ~13,600 records across 30+ states during 1998-2014).
+     - Crop Year 1997 is the initial reporting year: 8,899 records across 23 states (473 districts).
+     - 1998 through 2014 constitute 17 consecutive years of comprehensive national coverage.
+
+  B. Unusual / Edge Case Value Combinations:
+     - Area > 0 and Production == 0 : 3,523 records
+       (Represents total crop loss, drought, pest failure, or unharvested acreage).
+     - Area == 0 and Production > 0 : 0 records
+       (Data entry anomaly: output reported with zero cultivated area).
+     - Area == 0 and Production == 0: 0 records
+       (Zero-acreage, zero-yield placeholder rows).
+     - Area > 0 and Production is NaN: 3,730 records
+       (Area cultivated but production harvest unrecorded).
+
+12. YIELD CALCULATION FEASIBILITY
+--------------------------------------------------------------------------------
+  Formula: Crop Yield = Production / Area
+  * Total Records Evaluated            : 246,091
+  * Yield-Calculable Records           : 242,361 (98.48%)
+  * Non-Calculable Records             : 3,730 (1.52%)
+    - Due to Null Production           : 3,730 records
+    - Due to Zero Area                 : 0 records
+
+  Target Crop Yield Feasibility Breakdown:
+    - Rice            : 15,082 / 15,104 valid rows ( 99.9%) | Median Yield:   1.94 | 95th Pct:   3.64
+    - Wheat           :  7,878 /  7,899 valid rows ( 99.7%) | Median Yield:   1.89 | 95th Pct:   4.23
+    - Maize           : 13,787 / 13,947 valid rows ( 98.9%) | Median Yield:   1.80 | 95th Pct:   4.82
+    - Cotton(lint)    :  4,382 /  4,518 valid rows ( 97.0%) | Median Yield:   1.37 | 95th Pct:   4.00
+    - Soyabean        :  3,181 /  3,212 valid rows ( 99.0%) | Median Yield:   1.00 | 95th Pct:   1.82
+    - Arhar/Tur       :  7,476 /  7,578 valid rows ( 98.7%) | Median Yield:   0.73 | 95th Pct:   1.55
+    - Potato          :  6,914 /  6,931 valid rows ( 99.8%) | Median Yield:  10.83 | 95th Pct:  26.00
+    - Onion           :  6,984 /  7,012 valid rows ( 99.6%) | Median Yield:  10.30 | 95th Pct:  25.74
+    - Tomato          :    368 /    368 valid rows (100.0%) | Median Yield:   7.19 | 95th Pct:  21.83
+
+  Critical Unit Considerations for Phase 2 Modeling:
+  1. Standard Grains, Pulses, Vegetables & Oilseeds (Rice, Wheat, Maize, Potato, Onion, Tomato, Soyabean, Arhar/Tur):
+     - Area is reported in Hectares (ha).
+     - Production is reported in Metric Tonnes (MT).
+     - Yield (Tonnes/Ha) = Production / Area is immediately valid and directly comparable.
+  2. Fiber Crop - Cotton(lint):
+     - In Indian Ministry of Agriculture statistics, Cotton(lint) production is officially recorded in BALES
+       (1 Indian Cotton Bale = 170 kg = 0.17 Metric Tonnes).
+     - When modeling yield, converting Bales to Metric Tonnes (Bales * 0.17) will harmonize units with the other crops.
+
+================================================================================
+OVERALL QUALITY VERIFICATION RESULT: PASS
+The dataset is robust, structurally intact, and contains 242,361 valid records with full
+geographic and temporal depth to accurately train ML Crop Yield Prediction models.
+================================================================================

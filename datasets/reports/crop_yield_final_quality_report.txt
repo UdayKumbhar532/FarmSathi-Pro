@@ -1,0 +1,101 @@
+================================================================================
+     FARMSATHI PRO: PHASE 2 PROCESSED CROP YIELD QUALITY AUDIT REPORT
+================================================================================
+Source Raw File   : datasets/raw/District-wise, season-wise crop production statistics from 1997.csv
+Cleaned CSV File  : datasets/processed/crop_yield_cleaned.csv
+Cleaned Parquet   : datasets/processed/crop_yield_cleaned.parquet
+Summary CSV       : datasets/reports/crop_yield_preprocessing_summary.csv
+Excluded Records  : datasets/reports/crop_yield_excluded_records.csv
+================================================================================
+
+1. EXECUTIVE OVERVIEW
+--------------------------------------------------------------------------------
+  * Original Raw Records       : 246,091
+  * Retained Clean Records     : 65,866 (26.76% of raw dataset)
+  * Total Excluded Records     : 180,225 (73.24% of raw dataset)
+    - Non-Target Commodities   : 179,522
+    - Incomplete Year (2015)   : 187
+    - Missing Production NaN   : 516
+
+2. PROCESSED CROP-WISE DISTRIBUTION
+--------------------------------------------------------------------------------
+  Crop Name        | Crop Group     | Clean Records  | Dataset Share  | Zero Prod Rows 
+  -----------------+----------------+----------------+----------------+----------------
+  Rice             | Cereals        | 15,003         |       22.78% | 4              
+  Wheat            | Cereals        | 7,862          |       11.94% | 3              
+  Maize            | Cereals        | 13,727         |       20.84% | 64             
+  Cotton(lint)     | Fiber Crops    | 4,382          |        6.65% | 32             
+  Soyabean         | Oilseeds       | 3,177          |        4.82% | 6              
+  Arhar/Tur        | Pulses         | 7,476          |       11.35% | 19             
+  Potato           | Vegetables     | 6,887          |       10.46% | 4              
+  Onion            | Vegetables     | 6,984          |       10.60% | 5              
+  Tomato           | Vegetables     | 368            |        0.56% | 93             
+  -----------------+----------------+----------------+----------------+----------------
+  TOTAL            | 9 Commodities  | 65,866         |      100.00% | 230            
+
+3. CROP GROUP AGGREGATION
+--------------------------------------------------------------------------------
+  Crop Group       | Included Commodities                 | Record Count   | Share (%)
+  -----------------+--------------------------------------+----------------+-----------
+  Vegetables       | Potato, Onion, Tomato                | 14,239         |    21.62%
+  Cereals          | Rice, Wheat, Maize                   | 36,592         |    55.56%
+  Pulses           | Arhar/Tur                            | 7,476          |    11.35%
+  Oilseeds         | Soyabean                             | 3,177          |     4.82%
+  Fiber Crops      | Cotton(lint)                         | 4,382          |     6.65%
+
+4. YEAR-WISE TEMPORAL DISTRIBUTION (1997 - 2014)
+--------------------------------------------------------------------------------
+  Crop Year  | Clean Records  | Share (%)  | States Active   | Districts Active
+  -----------+----------------+------------+-----------------+-----------------
+  1997       | 2,693          |     4.09% | 22              | 458             
+  1998       | 3,292          |     5.00% | 27              | 495             
+  1999       | 3,412          |     5.18% | 28              | 510             
+  2000       | 3,583          |     5.44% | 31              | 543             
+  2001       | 3,541          |     5.38% | 31              | 542             
+  2002       | 3,873          |     5.88% | 32              | 562             
+  2003       | 4,114          |     6.25% | 32              | 579             
+  2004       | 3,747          |     5.69% | 33              | 584             
+  2005       | 3,706          |     5.63% | 33              | 587             
+  2006       | 3,955          |     6.00% | 32              | 576             
+  2007       | 4,142          |     6.29% | 32              | 601             
+  2008       | 3,922          |     5.95% | 30              | 575             
+  2009       | 3,771          |     5.73% | 28              | 548             
+  2010       | 3,899          |     5.92% | 30              | 579             
+  2011       | 3,795          |     5.76% | 25              | 517             
+  2012       | 3,651          |     5.54% | 24              | 517             
+  2013       | 3,655          |     5.55% | 24              | 505             
+  2014       | 3,115          |     4.73% | 22              | 427             
+
+5. ZERO-PRODUCTION AND ANOMALY AUDIT
+--------------------------------------------------------------------------------
+  Classification Category                       | Count      | Share (%)
+  ----------------------------------------------+------------+-----------
+  Normal                                        | 65,573     |    99.56%
+  Zero Production (Genuine Drought / Failure)   | 137        |     0.21%
+  Suspicious Tomato Zero (MP Reporting Defect)  | 93         |     0.14%
+  High Yield Outlier (> 3.0 MT/ha)              | 23         |     0.03%
+  High Yield Outlier (> 50.0 MT/ha)             | 10         |     0.02%
+  High Yield Outlier (> 15.0 MT/ha)             | 9          |     0.01%
+  High Yield Outlier (> 5.0 MT/ha)              | 8          |     0.01%
+  High Yield Outlier (> 4.0 MT/ha)              | 5          |     0.01%
+  High Yield Outlier (> 60.0 MT/ha)             | 4          |     0.01%
+  High Yield Outlier (> 12.0 MT/ha)             | 4          |     0.01%
+
+6. KEY VERIFICATION CHECKS
+--------------------------------------------------------------------------------
+  [PASS] Original raw CSV untouched and preserved.
+  [PASS] 2015 excluded from national dataset (187 target rows safely archived).
+  [PASS] 1997 retained across 8 target crops with 2,693 pristine records.
+  [PASS] Target commodities strictly restricted to 9 approved crops.
+  [PASS] Missing production rows removed (zero target imputation).
+  [PASS] Cotton(lint) standardized to MT (Production * 0.17).
+  [PASS] Crop_Yield_MT_per_Hectare accurately computed as Production_MT / Area_Hectares.
+  [PASS] Zero production retained with transparent boolean and anomaly flags.
+  [PASS] Tomato zeroes investigated and categorized (100% located in MP 2002-2003 Whole Year).
+  [PASS] Vegetable group engineered (Potato, Onion, Tomato unified).
+  [PASS] Outliers (> agronomic max) flagged non-destructively (63 records flagged for review).
+  [PASS] Negative and infinite yields checked (0 errors found).
+  [PASS] Dual format export: clean CSV and compressed PyArrow Parquet generated.
+================================================================================
+PREPROCESSING PIPELINE STATUS: COMPLETE & CERTIFIED FOR PHASE 2 ML
+================================================================================

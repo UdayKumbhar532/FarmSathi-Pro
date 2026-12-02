@@ -1,0 +1,214 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 FINAL END-TO-END INTEGRATION AUDIT
+================================================================================
+Audit Date: December 1, 2026
+Workspace: c:\Users\udayr\FarmSathi pro
+Deliverable: datasets/reports/phase4_final_integration_audit.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY & COMPLETION RECOMMENDATION
+--------------------------------------------------------------------------------
+Overall Phase 4 Recommendation: APPROVED FOR PHASE 4 COMPLETION
+
+A comprehensive architectural, functional, cross-page consistency, reliability,
+and technical audit was completed across the full FarmSathi Pro application
+(app.py, all 8 Streamlit pages, all 4 service modules, shared UI/chart/helper
+components, trained model artifacts, processed Parquet datasets, Phase 3 JSON
+evaluations, and SQLite persistence).
+
+All seven discovered integration, dependency, session-state, and documentation
+issues were resolved cleanly without altering trained model artifacts or
+retraining models. Post-edit verification passed 100%:
+  - Final End-to-End Integration & Reliability Suite: 10/10 PASSED, 0 FAILED
+  - All 7 Prior Phase 4 Regression Suites: exit 0 across every suite
+
+--------------------------------------------------------------------------------
+2. APPLICATION ARCHITECTURE & FILES INSPECTED
+--------------------------------------------------------------------------------
+Entry Point & Environment:
+  - app.py (page config, CSS loading, session state initialization, 8-page router)
+  - requirements.txt (verified against Python 3.13.7 installed environment)
+
+Pages (8/8 Inspected & Executed):
+  1. pages/p1_dashboard.py      - SQLite KPI counts, dataset summaries & activity feed
+  2. pages/p2_yield.py          - XGBoost single/district-acreage-separated yield UI
+  3. pages/p3_price.py          - LightGBM single-date price & Lag-1 / fallback UI
+  4. pages/p4_market.py         - Historical Agmarknet market analytics & 5 tabs
+  5. pages/p5_analytics.py      - Phase 3 6-algorithm model benchmarks & audits
+  6. pages/p6_history.py        - SQLite persistent prediction explorer, filters & CSV
+  7. pages/p7_reports.py        - 5 verified tabular & CSV export reports
+  8. pages/p8_about.py          - Architecture, 6-algorithm & dataset documentation
+
+Service Modules (4/4 + Package Exports):
+  - services/__init__.py
+  - services/prediction_engine.py  (XGBoost Yield + LightGBM Price + APMC norm)
+  - services/history_service.py    (SQLite schema, parameterized CRUD, dedupe)
+  - services/dashboard_service.py  (revision-keyed DB cache, Parquet/JSON loaders)
+  - services/market_service.py     (MarketDataError, column-pruned Parquet cache)
+
+Shared Components & Utilities:
+  - components/sidebar.py, components/header.py, components/cards.py,
+    components/charts.py
+  - utils/helpers.py, utils/formatting.py
+
+Authoritative Data & Model Artifacts Verified Present:
+  - ml_training/saved_models/: yield_xgboost_regressor.joblib,
+    price_lightgbm_regressor.joblib, yield_categorical_encoders.json,
+    price_categorical_encoders.json, yield_district_area_baseline.parquet,
+    price_district_season_fallback.parquet
+  - ml_training/results/: crop_yield_model_metrics.json,
+    crop_price_model_metrics.json, crop_yield_baseline_metrics.json,
+    crop_price_baseline_metrics.json, model_evaluation_audit.json
+  - datasets/processed/: crop_yield_cleaned.parquet,
+    mandi_prices_selected_crops.parquet (3,157,735 rows)
+  - data/prediction_history.db (empty / clean at rest: 0 rows)
+
+--------------------------------------------------------------------------------
+3. ISSUES DISCOVERED & RESOLVED
+--------------------------------------------------------------------------------
+1. Missing Runtime Dependencies in requirements.txt [RESOLVED]
+   - Finding: requirements.txt omitted lightgbm, joblib, and pyarrow even
+     though services/prediction_engine.py, services/dashboard_service.py, and
+     services/market_service.py depend on them for LightGBM model loading and
+     Parquet I/O. (All three were installed in the active environment:
+     lightgbm 4.7.0, joblib 1.6.0, pyarrow 26.0.1.)
+   - Fix: Added lightgbm>=4.0.0, joblib>=1.3.0, and pyarrow>=14.0.0 to
+     requirements.txt.
+
+2. Stale Rerun Deduplication Keys After History Clear (pages/p6_history.py) [RESOLVED]
+   - Finding: Confirming "Clear All" deleted SQLite rows and cleared the
+     dashboard cache, but left `_yield_last_saved_payload` and
+     `_price_last_saved_payload` in `st.session_state`. Immediately re-running
+     the identical prediction on Page 2 or Page 3 in the same session would
+     suppress insertion into the freshly emptied database.
+   - Fix: Cleared both `_yield_last_saved_payload` and
+     `_price_last_saved_payload` in `pages/p6_history.py` when clearing DB rows;
+     verified via Test 7 (Clear -> re-submit identical Yield inputs -> saves 1).
+
+3. Residual Import from utils/sample_data.py (pages/p2_yield.py) [RESOLVED]
+   - Finding: pages/p2_yield.py still imported `SOIL_TYPES` and
+     `IRRIGATION_TYPES` from `utils/sample_data.py`.
+   - Fix: Defined those static UI advisory option lists directly in
+     pages/p2_yield.py so zero active pages import `utils.sample_data`.
+
+4. Stale Phase 1 & Incorrect Feature Descriptions Across UI Metadata [RESOLVED]
+   - Finding:
+     * app.py still carried "Phase 1 – Frontend (Demo Data Only)" and "Phase 1".
+     * components/sidebar.py still rendered `APP_VERSION = "v1.2.0 · Phase 1 (Frontend)"`.
+     * components/header.py subtitle for Crop_Price_Prediction still claimed
+       "evaluate 7-day price trajectories" (which contradicts single-date pricing).
+     * pages/p8_about.py still listed only 4 regression algorithms (including
+       Multiple Linear Regression), 15 core crops, "Phase 1 (Frontend & UI/UX)",
+       and "Upcoming Phase 2: Live Model Training / SQLite".
+   - Fix: Updated app.py, components/sidebar.py (`v4.0.0 · Phase 4 Integrated`),
+     components/header.py (single-date wholesale modal price copy), and
+     pages/p8_about.py (accurate 6-algorithm benchmarks, 9 approved crops, live
+     XGBoost/LightGBM engines, SQLite store, and processed Parquet datasets).
+
+--------------------------------------------------------------------------------
+4. COMPLETE WORKFLOW & CROSS-PAGE CONSISTENCY AUDIT
+--------------------------------------------------------------------------------
+1. Crop Yield Workflow:
+   User Input -> Validation -> XGBoost Inference (distinct from user farm area;
+   Area_Hectares_Log derived from historical district median, production =
+   yield * user_farm_area_ha) -> Result Display -> SQLite History (exactly 1
+   row per intentional submission, rerun/callback deduped) -> Dashboard ->
+   Prediction History -> Reports Tab A & Tab C CSV export.
+   Verified exact DB-to-UI-to-CSV match (`predicted_yield=3.0966 MT/ha`).
+
+2. Crop Price Workflow:
+   User Input -> Validation -> LightGBM Inference with APMC normalization
+   ("Lasalgaon APMC" -> "Lasalgaon") -> Lag-1 mode (`Has_Lag_1=True`, single
+   arrival date) & Cold-Start fallback mode (`Has_Lag_1=False`, native `np.nan`
+   routing + training-only District-Season-Commodity median) -> Result Display
+   -> SQLite History (exactly 1 row per submission, no duplicate on reruns) ->
+   Dashboard -> Prediction History -> Reports Tab B & Tab C CSV export.
+   Verified exact DB-to-UI-to-CSV match (`2026-04-15` Lag-1 & `2026-04-18` CS).
+
+3. Cross-Page Source Parity:
+   - Dashboard KPIs (`total`, `yield`, `price`), Recent Activity, and Timeline
+     match SQLite counts via revision-keyed cache invalidation `(count, max_id)`.
+   - Prediction History table & CSV export match SQLite rows 1:1.
+   - Reports Tabs A/B/C match SQLite; Tab D matches Phase 3 JSON metrics; Tab E
+     matches processed Agmarknet Parquet aggregates.
+   - Model Analytics renders all 6 algorithms per pipeline, separates validation
+     from test splits, preserves Full-Test (102,968) vs Common-Subset (92,028)
+     separation, and states that R² is not an accuracy percentage.
+   - Market Insights matches `mandi_prices_selected_crops.parquet` across all 9
+     crops (8 in 2026), 33 states, and `2015-01-01..2026-04-20` date range.
+
+--------------------------------------------------------------------------------
+5. TECHNICAL & RELIABILITY AUDIT CHECKLIST
+--------------------------------------------------------------------------------
+  [VERIFIED] Zero sample/fabricated predictions or demo banners in runtime pages.
+  [VERIFIED] Zero target leakage: Price inference sets only user-provided
+             Lag_1_Price (or native None/NaN); Rolling_7D/14D/30D are not
+             synthesized; Yield uses district historical macro acreage rather
+             than user smallholder area (`area_log_diff = 0.00000`).
+  [VERIFIED] Yield environmental advisory fields do not alter model predictions.
+  [VERIFIED] Units consistent throughout: Yield in MT/ha (Gross Production in MT)
+             and Price in Rs./quintal (`₹/quintal`).
+  [VERIFIED] Empty DB, Populated DB, Corrupted SQLite DB, Missing Datasets,
+             Missing Model Artifacts, Invalid UI/DB Inputs, Reruns, 8-Page
+             Navigation, and Simulated App Restart Persistence all verified with
+             zero unhandled exceptions and zero corrupted/failed DB writes.
+
+--------------------------------------------------------------------------------
+6. TESTS EXECUTED & ACTUAL RESULTS (POST-FINAL-EDIT)
+--------------------------------------------------------------------------------
+A. Final End-to-End Integration & Reliability Suite
+   Command: python scripts/test_phase4_final_e2e.py
+   Result:  10/10 PASSED, 0 FAILED (exit code 0)
+     [PASS] 1. Architecture, requirements.txt & zero-demo static audit
+     [PASS] 2. Technical ML audit (acreage separation, single-date price, zero lag)
+     [PASS] 3. Empty database reliability across Dashboard, History & Reports
+     [PASS] 4. Crop Yield E2E workflow (inference, SQLite persist, rerun dedupe)
+     [PASS] 5. Crop Price E2E workflow (Lag-1 + Cold-Start fallback, rerun dedupe)
+     [PASS] 6. Cross-page consistency (Dashboard, History, Reports & CSV == SQLite)
+     [PASS] 7. Clear + re-submit + simulated app restart SQLite persistence
+     [PASS] 8. Navigation & parity on Model Analytics, Market Insights & About
+     [PASS] 9. Corrupted SQLite DB & missing datasets handled safely with st.error
+     [PASS] 10. Missing model artifacts & invalid inputs caught safely (0 failed DB writes)
+
+B. Full Phase 4 Regression Battery (Executed After Final Edits)
+   1. python scripts/verify_phase4_step3.py             -> exit 0 (PASS)
+   2. python scripts/test_history_dashboard_services.py  -> exit 0 (PASS)
+   3. python scripts/test_p1_dashboard_integration.py    -> exit 0 (PASS)
+   4. python scripts/test_p6_history_integration.py      -> exit 0 (PASS)
+   5. python scripts/test_p5_analytics_integration.py    -> exit 0 (PASS)
+   6. python scripts/test_p7_reports_integration.py      -> exit 0 (PASS)
+   7. python scripts/test_p4_market_integration.py       -> exit 0 (PASS)
+   OVERALL_RC: 0
+
+--------------------------------------------------------------------------------
+7. REMAINING KNOWN LIMITATIONS (DOCUMENTED & NON-BLOCKING)
+--------------------------------------------------------------------------------
+1. Historical Data Gaps & Partial 2026 Coverage:
+   - Processed Agmarknet data covers 2015, 2020, 2025, and partial 2026
+     (2026-01-01 to 2026-04-20). In 2026 specifically, 8 of 9 approved crops have
+     observations (`Paddy (Dhan)(Common)` / `Rice` has 0 rows in 2026). Gap years
+     and missing dates are never interpolated or zero-filled.
+2. No Physical Arrival Volume / Tonnage Column:
+   - The Agmarknet datasets lack physical arrival quantities; Reporting Activity
+     charts measure price quote counts and distinct active mandis only.
+3. Summary SQLite Schema Scope:
+   - `data/prediction_history.db` stores predicted yield (`MT/ha`) without
+     persisting farmer cultivated area (`ha`), so Reports Tab A explicitly labels
+     "Estimated Production (MT)" as "N/A (Cultivated area not stored in summary DB)".
+4. Yield Advisory Fields Scope:
+   - Soil type, irrigation, fertilizer, rainfall, and temperature inputs on
+     pages/p2_yield.py are farm advisory context displayed alongside predictions
+     and do not alter XGBoost inference weights (trained on historical district
+     statistics spanning 1997-2014).
+5. Unused Legacy Helper Functions in utils/helpers.py & utils/sample_data.py:
+   - `utils/sample_data.py` and `utils/helpers.demo_banner()` / legacy lookup
+     helpers remain untouched in `utils/` for archival reference, with zero
+     runtime usage by `app.py` or any of the 8 active pages.
+6. Streamlit API Deprecation Logs:
+   - Streamlit 1.67.0 emits `use_container_width` deprecation notices in stdout
+     (scheduled removal after 2025-12-31 in favor of `width='stretch'`), which
+     does not affect UI rendering or functionality.
+
+================================================================================
+END OF PHASE 4 FINAL INTEGRATION AUDIT REPORT
+================================================================================

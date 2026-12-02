@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "algorithm": "sha256",
+  "security_note": "Detects accidental corruption or unauthorized file modification before joblib/pickle deserialization; does not render an untrusted pickle inherently safe if both artifact and manifest are compromised.",
+  "artifacts": {
+    "yield_model": {
+      "path": "ml_training/saved_models/yield_xgboost_regressor.joblib",
+      "sha256": "8cb05ee5b3aa936315e4b2cb583b4118bed9f658ba2bce37893dfb600d0c2b5e"
+    },
+    "price_model": {
+      "path": "ml_training/saved_models/price_lightgbm_regressor.joblib",
+      "sha256": "64341c75182767ca30ce3ef3410c1183c19653c0263f69a15eeab0b3cfa8196d"
+    }
+  }
+}

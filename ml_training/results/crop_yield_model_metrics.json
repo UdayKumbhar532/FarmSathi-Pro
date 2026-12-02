@@ -1,0 +1,124 @@
+{
+  "pipeline": "Crop Yield Advanced ML Models",
+  "target": "Crop_Yield_MT_per_Hectare",
+  "units": "MT/ha",
+  "train_samples": 55216,
+  "val_samples": 7306,
+  "test_samples": 3114,
+  "models": {
+    "Ridge Regression": {
+      "status": "SUCCESS",
+      "description": "L2 Regularized Linear Regression with One-Hot Encoded geography/crop and scaled trend",
+      "training_time_seconds": 0.66,
+      "memory_rss_delta_mb": 13.91,
+      "saved_model_path": "ml_training\\saved_models\\yield_ridge_regression.joblib",
+      "validation_metrics": {
+        "mae": 2.250857155105566,
+        "rmse": 3.6473991282961205,
+        "r2": 0.6590468745360721,
+        "wape": 48.90498401641972
+      },
+      "test_metrics": {
+        "mae": 2.1248725586175583,
+        "rmse": 3.6531179705978905,
+        "r2": 0.6264821368427957,
+        "wape": 49.054258758927396
+      }
+    },
+    "Decision Tree Regressor": {
+      "status": "SUCCESS",
+      "description": "Single CART Decision Tree Regressor (max_depth=12, min_samples_leaf=10)",
+      "training_time_seconds": 0.48,
+      "memory_rss_delta_mb": 0.26,
+      "saved_model_path": "ml_training\\saved_models\\yield_decision_tree_regressor.joblib",
+      "validation_metrics": {
+        "mae": 1.0722370545457491,
+        "rmse": 2.46961423715387,
+        "r2": 0.8436901536158485,
+        "wape": 23.29678535815991
+      },
+      "test_metrics": {
+        "mae": 1.2474529530005152,
+        "rmse": 2.9131862078579474,
+        "r2": 0.7624689041312462,
+        "wape": 28.798376494582545
+      }
+    },
+    "Random Forest Regressor": {
+      "status": "SUCCESS",
+      "description": "Random Forest Ensemble (100 estimators, max_depth=18, parallelized)",
+      "training_time_seconds": 5.2,
+      "memory_rss_delta_mb": 67.95,
+      "saved_model_path": "ml_training\\saved_models\\yield_random_forest_regressor.joblib",
+      "validation_metrics": {
+        "mae": 1.1046055703229716,
+        "rmse": 5.141032179283983,
+        "r2": 0.32262566061279163,
+        "wape": 24.000064881309413
+      },
+      "test_metrics": {
+        "mae": 1.2197733111744777,
+        "rmse": 4.18571338510432,
+        "r2": 0.5096310580650654,
+        "wape": 28.159371436616976
+      }
+    },
+    "XGBoost Regressor": {
+      "status": "SUCCESS",
+      "description": "Extreme Gradient Boosting (250 hist trees, depth=8, lr=0.05)",
+      "training_time_seconds": 3.87,
+      "memory_rss_delta_mb": 5.4,
+      "saved_model_path": "ml_training\\saved_models\\yield_xgboost_regressor.joblib",
+      "validation_metrics": {
+        "mae": 1.0690600102756287,
+        "rmse": 3.6864574917598003,
+        "r2": 0.651705547797695,
+        "wape": 23.227756855441612
+      },
+      "test_metrics": {
+        "mae": 1.1269592415765322,
+        "rmse": 2.7471790479347216,
+        "r2": 0.7887688744434739,
+        "wape": 26.016689811753384
+      }
+    },
+    "LightGBM Regressor": {
+      "status": "SUCCESS",
+      "description": "Light Gradient Boosting Machine (250 leaf-wise trees, depth=8, lr=0.05)",
+      "training_time_seconds": 1.47,
+      "memory_rss_delta_mb": 0.55,
+      "saved_model_path": "ml_training\\saved_models\\yield_lightgbm_regressor.joblib",
+      "validation_metrics": {
+        "mae": 1.313836121045423,
+        "rmse": 3.717653833816322,
+        "r2": 0.6457857794866235,
+        "wape": 28.546073816446953
+      },
+      "test_metrics": {
+        "mae": 1.3419586901274354,
+        "rmse": 3.499978993253291,
+        "r2": 0.6571415499224909,
+        "wape": 30.9801115188436
+      }
+    },
+    "CatBoost Regressor": {
+      "status": "SUCCESS",
+      "description": "CatBoost Regressor with symmetric trees (350 iterations, depth=7, lr=0.08)",
+      "training_time_seconds": 5.7,
+      "memory_rss_delta_mb": 14.2,
+      "saved_model_path": "ml_training\\saved_models\\yield_catboost_regressor.joblib",
+      "validation_metrics": {
+        "mae": 1.309693921665456,
+        "rmse": 5.576458363725672,
+        "r2": 0.20302440286248535,
+        "wape": 28.45607512683193
+      },
+      "test_metrics": {
+        "mae": 1.1704576829062407,
+        "rmse": 2.730576081036872,
+        "r2": 0.7913143697362621,
+        "wape": 27.020883587019505
+      }
+    }
+  }
+}

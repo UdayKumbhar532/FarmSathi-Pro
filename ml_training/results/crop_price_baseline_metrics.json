@@ -1,0 +1,65 @@
+{
+  "pipeline": "Crop Price Baselines",
+  "target": "Modal_Price (Rs./Quintal)",
+  "group_keys": [
+    "State",
+    "District",
+    "Market",
+    "Commodity",
+    "Variety",
+    "Grade",
+    "Year"
+  ],
+  "splits": {
+    "train_range": "Up to 2025-08-31",
+    "train_count": 2854561,
+    "val_range": "2025-09-01 to 2025-12-31",
+    "val_count": 200206,
+    "test_range": "2026-01-01 to 2026-04-20",
+    "test_count": 102968
+  },
+  "validation_metrics": {
+    "persistence": {
+      "name": "Baseline A: Persistence (Lag-1)",
+      "total_records": 200206,
+      "covered_records": 193417,
+      "coverage_pct": 96.60899273748039,
+      "mae": 130.2564616519403,
+      "rmse": 318.5320935869378,
+      "r2": 0.949063420220325,
+      "wape": 5.1184961357279635
+    },
+    "rolling_14d": {
+      "name": "Baseline B: 14-Day Rolling Average",
+      "total_records": 200206,
+      "covered_records": 188062,
+      "coverage_pct": 93.93424772484342,
+      "mae": 164.25000723851147,
+      "rmse": 338.81142825137846,
+      "r2": 0.9418823436221514,
+      "wape": 6.473961485943702
+    }
+  },
+  "test_metrics": {
+    "persistence": {
+      "name": "Baseline A: Persistence (Lag-1)",
+      "total_records": 102968,
+      "covered_records": 92028,
+      "coverage_pct": 89.3753399114288,
+      "mae": 154.51942865214934,
+      "rmse": 333.3863794410101,
+      "r2": 0.9685662804526453,
+      "wape": 5.71053080314034
+    },
+    "rolling_14d": {
+      "name": "Baseline B: 14-Day Rolling Average",
+      "total_records": 102968,
+      "covered_records": 86094,
+      "coverage_pct": 83.6123844301142,
+      "mae": 167.42576557206374,
+      "rmse": 320.03999720747294,
+      "r2": 0.9707701320235955,
+      "wape": 6.19334979635407
+    }
+  }
+}

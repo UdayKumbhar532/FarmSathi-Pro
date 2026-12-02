@@ -1,0 +1,181 @@
+================================================================================
+FARMSATHI PRO: PHASE 5, STEP 4 — LOW-SEVERITY REMEDIATION REPORT
+================================================================================
+Report Date: December 2, 2026
+Workspace: c:\Users\udayr\FarmSathi pro
+Deliverable: datasets/reports/phase5_low_severity_fixes.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+All five Low-severity findings from the Phase 5 Step 1 audit (`SEC-LOW-01`,
+`SEC-LOW-02`, `CFG-LOW-01`, `CFG-LOW-02`, `DEP-LOW-01`) have been remediated
+and verified without modifying trained models, retraining, changing model
+features/predictions, modifying datasets, or clearing prediction history.
+
+All 11 test suites (Phase 5 Low, Medium, and High suites plus all Phase 4
+integration and E2E suites) exited 0 after the final edit, and `pip-audit -r
+requirements.txt` completed with zero known vulnerabilities found across the
+runtime dependency tree.
+
+--------------------------------------------------------------------------------
+2. FILES CHANGED & CREATED
+--------------------------------------------------------------------------------
+Created File:
+  1. scripts/test_phase5_low_remediation.py
+     - Verifies test-override gating in production mode, path-redacted UI errors
+       with local diagnostic logging, custom text length caps (<= 100 chars),
+       `.streamlit/config.toml` production directives, and runtime dependency
+       cleanup.
+
+Modified Application, Config & Dependency Files:
+  2. utils/helpers.py
+     - Added `get_app_logger()` writing diagnostics locally to
+       `logs/farmsathi.log` (with stream fallback), `sanitize_error_text()`,
+       `log_ui_error()`, and `get_test_path_override()` enforcing explicit
+       `FARMSATHI_TEST_MODE=1` activation and allowlisted override keys.
+  3. services/prediction_engine.py
+     - Added `MAX_TEXT_FIELD_LEN = 100` and `_validate_text_field()` rejecting
+       empty/whitespace values, control characters (`\x00`, `\r`, `\n`), and
+       strings exceeding 100 characters in `predict_crop_yield()` and
+       `predict_crop_price()`.
+  4. services/history_service.py
+     - Enforced `MAX_TEXT_FIELD_LEN = 100` (`crop`, `state`, `district`,
+       `market`, `unit`) and `MAX_MODEL_NAME_LEN = 120` (`model_name`) plus
+       control-character rejection in `_validate_prediction_inputs()`.
+  5. pages/p1_dashboard.py, pages/p2_yield.py, pages/p3_price.py,
+     pages/p4_market.py, pages/p5_analytics.py, pages/p6_history.py,
+     pages/p7_reports.py
+     - Switched all `st.error()` / exception banners to path-free UI messages
+       backed by `log_ui_error()` / `sanitize_error_text()`.
+     - Added `max_chars=100` (`MAX_TEXT_FIELD_LEN`) to all custom text inputs
+       (`yield_custom_*`, `price_custom_*`, `ph_search_query`).
+     - Replaced direct `st.session_state.get("_..._path")` reads with
+       `get_test_path_override(...)`.
+  6. .streamlit/config.toml
+     - Configured production `[client]` (`showErrorDetails = "none"`,
+       `toolbarMode = "viewer"`), `[server]` (`headless = true`, `port = 8501`,
+       `enableCORS = true`, `enableXsrfProtection = true`, `maxUploadSize = 5`),
+       and `[browser]` (`gatherUsageStats = false`).
+  7. components/charts.py
+     - Removed unused `trendline="ols"` argument from unused `scatter_chart()`
+       so `statsmodels` is no longer referenced by runtime code.
+  8. requirements.txt, requirements-dev.txt, constraints.txt
+     - Removed unused `statsmodels` from `requirements.txt` (leaving 9 direct
+       bounded runtime dependencies: streamlit, pandas, numpy, plotly,
+       scikit-learn, xgboost, lightgbm, joblib, pyarrow).
+     - Kept training-only tools (`catboost`, `psutil`) and added `pip-audit`
+       (`pip-audit>=2.7.0,<3.0.0`) inside `requirements-dev.txt`; updated
+       `constraints.txt` accordingly.
+  9. Existing Test Runners Updated for Explicit Test Mode (`FARMSATHI_TEST_MODE=1`):
+     - scripts/test_phase4_final_e2e.py, scripts/test_phase5_high_security.py,
+       scripts/test_phase5_medium_remediation.py, scripts/test_p1_dashboard_integration.py,
+       scripts/test_p4_market_integration.py, scripts/test_p5_analytics_integration.py,
+       scripts/test_p6_history_integration.py, scripts/test_p7_reports_integration.py.
+
+--------------------------------------------------------------------------------
+3. RESOLUTION DETAILS BY AUDIT FINDING
+--------------------------------------------------------------------------------
+1. [LOW] SEC-LOW-01: Filesystem Path Disclosure
+   - All operational UI errors (`HistoryServiceError`, `DashboardDataError`,
+     `MarketDataError`, `FileNotFoundError`, `ModelIntegrityError`, and
+     unexpected exceptions) log full exception tracebacks and paths locally to
+     `logs/farmsathi.log` (git-ignored) and display concise, path-free error
+     messages in Streamlit `st.error()` / `st.warning()` banners.
+   - Validation `ValueError` messages pass through `sanitize_error_text()` to
+     redact any path-like substrings.
+   - Verified via Test 2 (`ui_errors=14`, `leaked=[]`, `log_written=True`).
+
+2. [LOW] SEC-LOW-02: Unbounded Custom Text Lengths
+   - Added `max_chars=100` to all 9 UI `st.text_input` widgets across Yield,
+     Price, and History pages, and enforced `MAX_TEXT_FIELD_LEN = 100` plus
+     control-character rejection inside `prediction_engine.py` and
+     `history_service.py` (with `MAX_MODEL_NAME_LEN = 120` for model names).
+   - Verified 101-char inputs and `\n` control characters raise `ValueError`,
+     while legitimate 50-char mandi names (e.g., `"Deulgaon Raja Balaji Agro
+     Marketing Private Market"`) continue predicting normally (`1622.63`).
+
+3. [LOW] CFG-LOW-01: Streamlit Production Configuration
+   - `.streamlit/config.toml` verified against Streamlit 1.67.0 configuration
+     schema: `[client] showErrorDetails = "none"` (suppresses browser tracebacks
+     and deprecation warnings), `toolbarMode = "viewer"` (hides developer rerun/
+     clear-cache/deploy tools), `[server] enableCORS = true`,
+     `enableXsrfProtection = true`, `maxUploadSize = 5`, `headless = true`, and
+     `[browser] gatherUsageStats = false`. No secrets or credentials stored.
+
+4. [LOW] CFG-LOW-02: Test Path Overrides
+   - Implemented `get_test_path_override()` in `utils/helpers.py`. Whenever
+     `FARMSATHI_TEST_MODE` is not `"1"` (default production/local runtime), any
+     `_..._path` keys in `st.session_state` are ignored and logged as
+     unauthorized overrides, preserving production DB, dataset, and JSON paths.
+   - Verified via Test 1 (injecting fake Windows/missing paths into
+     `session_state` without `FARMSATHI_TEST_MODE=1` produces `0` errors on
+     Dashboard & Market Insights).
+
+5. [LOW] DEP-LOW-01: Dependency Cleanup & CVE Vulnerability Audit
+   - Verified via AST scan across `app.py`, `pages/*.py`, `services/*.py`,
+     `components/*.py`, and `utils/*.py` that `statsmodels`, `catboost`,
+     `psutil`, and `pip-audit` are not imported at runtime.
+   - Removed `statsmodels` from `requirements.txt` and `constraints.txt`;
+     isolated `catboost`, `psutil`, and `pip-audit` inside `requirements-dev.txt`.
+   - Installed `pip-audit==2.10.1` as a dev/security audit tool and ran CVE scans:
+     * `pip-audit -r requirements.txt` (executed after final `requirements.txt`
+       cleanup): exit code 0 — **"No known vulnerabilities found"**.
+     * `pip-audit --local` (shared Windows host Python 3.13.7 site-packages):
+       exit code 1 — reported 15 advisories in 2 non-runtime/non-app host
+       packages (`pip 25.2` and `pypdf 6.21.3`), neither of which is in
+       `requirements.txt`, `requirements-dev.txt`, `constraints.txt`, or
+       imported by FarmSathi Pro.
+
+--------------------------------------------------------------------------------
+4. TESTS EXECUTED & ACTUAL RESULTS (POST-FINAL-EDIT)
+--------------------------------------------------------------------------------
+A. Phase 5 Step 4 Suite (`python scripts/test_phase5_low_remediation.py`):
+   Exit code 0 (5/5 PASSED before `enableCORS=true` update, re-verified exit 0
+   after final `.streamlit/config.toml` edit in full battery):
+   - [PASS] 1. CFG-LOW-02: Production mode rejects unauthorized session_state overrides
+   - [PASS] 2. SEC-LOW-01: Safe UI errors hide paths/usernames while logging locally
+   - [PASS] 3. SEC-LOW-02: Excessive (>100 char) & control inputs rejected; 50-char OK
+   - [PASS] 4. CFG-LOW-01: .streamlit/config.toml [client]/[server]/[browser] verified
+   - [PASS] 5. DEP-LOW-01: Unused runtime deps removed, dev tools separated & pip check=0
+
+B. Full 11-Suite Verification Battery (Executed After ALL Final Edits):
+   1. scripts/test_phase5_low_remediation.py      -> exit 0 (PASS)
+   2. scripts/test_phase5_medium_remediation.py   -> exit 0 (PASS)
+   3. scripts/test_phase5_high_security.py        -> exit 0 (PASS)
+   4. scripts/test_phase4_final_e2e.py            -> exit 0 (PASS)
+   5. scripts/verify_phase4_step3.py              -> exit 0 (PASS)
+   6. scripts/test_history_dashboard_services.py  -> exit 0 (PASS)
+   7. scripts/test_p1_dashboard_integration.py    -> exit 0 (PASS)
+   8. scripts/test_p6_history_integration.py      -> exit 0 (PASS)
+   9. scripts/test_p5_analytics_integration.py    -> exit 0 (PASS)
+  10. scripts/test_p7_reports_integration.py      -> exit 0 (PASS)
+  11. scripts/test_p4_market_integration.py       -> exit 0 (PASS)
+  OVERALL_RC: 0
+
+C. Dependency Audits:
+  - `pip check` -> exit code 0 ("No broken requirements found.")
+  - `pip-audit -r requirements.txt` -> exit code 0 ("No known vulnerabilities found")
+
+--------------------------------------------------------------------------------
+5. UNRESOLVED LIMITATIONS & OPERATIONAL NOTES
+--------------------------------------------------------------------------------
+1. Host Python Environment Advisories Outside App Dependencies:
+   - Global host `site-packages` contains `pip 25.2` (fix available: 26.2+)
+     and `pypdf 6.21.3` (fix available: 6.21.4). Neither package is a runtime
+     or training dependency of FarmSathi Pro; clean deployment should install
+     into a dedicated fresh virtual environment using:
+     `pip install -r requirements.txt -c constraints.txt` and upgrade `pip`.
+2. Model Deserialization Trust Model:
+   - As documented in Step 3 (`SEC-MED-01`), SHA-256 verification detects file
+     tampering/corruption prior to `joblib.load()`, while pickle execution
+     safety assumes `ml_training/saved_models/model_artifact_hashes.json` and
+     the model artifacts remain read-only/trusted in deployment.
+3. Git Index Cached `.pyc` Entries:
+   - As noted in Step 2 (`CFG-HIGH-01`), 26 pre-existing `__pycache__/*.pyc`
+     entries remain in the Git index until manually untracked by the repository
+     maintainer prior to commit (`git rm -r --cached`).
+
+================================================================================
+END OF PHASE 5 STEP 4 LOW-SEVERITY REMEDIATION REPORT
+================================================================================

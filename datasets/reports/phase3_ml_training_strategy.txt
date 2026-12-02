@@ -1,0 +1,281 @@
+================================================================================
+      FARMSATHI PRO: PHASE 3 MACHINE LEARNING MODEL TRAINING STRATEGY
+               (FINAL TECHNICAL VALIDATION & SPECIFICATION)
+================================================================================
+Scope: Pre-Training System Architecture, Feature Engineering, Leakage Prevention
+Status: Read-Only ML Design Blueprint (No models trained, No datasets altered)
+Target Pipelines: 1) Crop Yield Prediction  |  2) Crop Price Prediction
+================================================================================
+
+================================================================================
+SECTION 0: TECHNICAL VALIDATION, AUDIT FINDINGS & REVISIONS
+================================================================================
+0.1 AREA_HECTARES: AGGREGATE DISTRICT ACREAGE vs FARM HOLDING SIZE
+  * Empirical Fact: In crop_yield_cleaned.parquet, Area_Hectares exhibits a mean of 26,011 ha,
+    a median of 2,196.5 ha, a 75th percentile of 21,000 ha, and a maximum of 687,000 ha.
+    82.4% of records exceed 100 hectares, and 58.5% exceed 1,000 hectares.
+  * Corrected Definition: Area_Hectares represents the AGGREGATED DISTRICT-LEVEL CROP ACREAGE
+    (gross cultivated area reported by the Directorate of Economics and Statistics, MoA&FW) for that
+    specific crop, district, and season. It DOES NOT represent individual farmer plot size.
+  * Correction & Usefulness: Previous statements claiming Area_Hectares reflects 'smallholder vs large commercial
+    farm behavior' have been REMOVED as invalid inferences. The true predictive utility of Area_Hectares is that
+    it measures macro-scale regional crop acreage concentration. High district acreage (e.g., 50,000+ ha of wheat
+    in Ludhiana or onion in Nashik) identifies major specialized agricultural hubs with mature irrigation and input
+    networks, whereas low acreage identifies marginal or fringe production areas.
+
+0.2 PRICE DATA GRAIN & VARIETY/GRADE GROUPING KEYS
+  * Empirical Fact: In mandi_prices_selected_crops.parquet (3,157,735 rows):
+    - Grouping by (Market, Commodity, Arrival_Date) yields 2,913,678 unique keys.
+    - Exactly 190,678 date-market-commodity combinations (6.54%) have MULTIPLE RECORDS on the same date (up to 13 rows).
+    - These multiple records represent distinct Varieties (e.g. 'Local' vs 'Onion') and distinct Grades ('FAQ' vs 'Non-FAQ')
+      trading at vastly different price levels on the same day.
+    - Furthermore, market names are not globally unique across India (e.g. 'Adampur' exists in both Haryana and Punjab).
+  * Corrected Grouping Key: To strictly prevent lag and rolling features from cross-contaminating prices across
+    different varieties, grades, or homonymous markets, the primary grouping key MUST BE:
+    (State, District, Market, Commodity, Variety, Grade, Year)
+  * Handling Duplicate-Date Observations: If multiple records exist for the exact same full key on the same date
+    (e.g., multiple auction batches), they will be aggregated to the daily median modal price before applying .shift(1)
+    and rolling window calculations. This guarantees a strictly unique time sequence per series.
+
+0.3 WAPE MATHEMATICAL PROPERTIES
+  * Formula: WAPE = ( Sum( |y_i - y_hat_i| ) / Sum( y_i ) ) * 100
+  * Correction: Corrected the erroneous assertion that WAPE is 'always bounded by 100%'. While WAPE is strictly
+    non-negative (>= 0), it is NOT bounded from above by 100% when models over-predict (e.g. if actual is 100 and
+    prediction is 1,000, WAPE = 900%).
+  * Division-by-Zero Limitation: WAPE is undefined when the sum of actual values Sum(y_i) equals zero. Therefore,
+    MAE and RMSE serve as foundational unconditional metrics, with WAPE providing scale-independent error over
+    subsets where Sum(y_i) > 0.
+
+0.4 ZERO-PRODUCTION RECORDS (230 ROWS) SPECIFICATION
+  * Fact: Exactly 230 records in crop_yield_cleaned.parquet have Production_Raw == 0.0 and Yield == 0.0.
+    (93 Tomato rows in MP 2002-2003 Whole Year; 137 rows across 8 other crops in various states).
+  * Factual Stance: Speculative labels regarding drought or reporting practices are avoided. The data is reported
+    strictly as empirical zero-production records.
+  * Handling Strategy: The primary Crop Yield Regression model is designed to estimate expected conditional harvest
+    productivity (E[Yield | Yield > 0]). The 230 zero-production records will be excluded from the positive-yield
+    regression training set to avoid undefined log(0) transformations and distortion of continuous density metrics.
+    Zero-yield records will be evaluated separately in pipeline validation, and the UI will reflect conditional harvest
+    estimates paired with explicit risk notices.
+
+0.5 HIERARCHICAL BASELINE FALLBACK SYSTEM
+  * Training-Only Computation: All baseline statistics are strictly computed on training data (1997-2011 for Yield,
+    2015-Aug 2025 for Price).
+  * Fallback Hierarchy for Yield: For any validation or test instance:
+    - Level 1 (Primary): Historical Median Yield for (District, Crop) in training set.
+    - Level 2 (Unseen District): If district is novel, fall back to Historical Median Yield for (State, Crop) in training set.
+    - Level 3 (Unseen State-Crop): If state-crop is novel, fall back to National Historical Median Yield for (Crop) in training set.
+    - Level 4 (Global): Global training set median yield.
+================================================================================
+
+
+1. EXECUTIVE ARCHITECTURE OVERVIEW
+--------------------------------------------------------------------------------
+FarmSathi Pro maintains two strictly decoupled, independent machine learning pipelines:
+
+  PIPELINE 1: CROP YIELD PREDICTION
+  - Domain: Agricultural Agronomy & Spatial-Temporal Productivity Modeling
+  - Goal: Predict crop productivity (in Metric Tonnes per Hectare) based on geographic,
+    seasonal, and macro-scale crop acreage parameters.
+  - Dataset: datasets/processed/crop_yield_cleaned.parquet (65,866 rows, 14 columns)
+  - Target Variable: Crop_Yield_MT_per_Hectare (Continuous Float64)
+
+  PIPELINE 2: CROP PRICE PREDICTION
+  - Domain: Agricultural Market Economics & High-Frequency Price Forecasting
+  - Goal: Predict daily wholesale mandi clearing prices (in Rupees per Quintal) across Indian markets.
+  - Dataset: datasets/processed/mandi_prices_selected_crops.parquet (3,157,735 rows, 12 columns)
+  - Target Variable: Modal_Price (Continuous Float64, Rs./Quintal)
+
+2. PIPELINE 1 — CROP YIELD PREDICTION STRATEGY
+--------------------------------------------------------------------------------
+2.1 DATASET SCHEMA & ROW RECONCILIATION
+  * Raw Selected-Crop Records : 66,569 records across all years (1997-2015).
+  * Excluded Records (703 total):
+    1. Crop Year 2015 Exclusion: 187 records removed (severely truncated snapshot covering only Odisha/Sikkim;
+       186 had recorded production, 1 had missing production).
+    2. Missing Production Exclusion: 516 records removed from 1997-2014 where Production was unrecorded (NaN).
+       Complete-case deletion is applied to prevent injecting synthetic label noise into the target variable.
+  * Final Clean Retained Records: Exactly 65,866 records across 18 continuous years (1997 through 2014).
+    Reconciliation Check: 66,569 - 187 - 516 = 65,866 (100% exact mathematical balance).
+  * Approved Crops: 9 commodities (Rice, Wheat, Maize, Cotton(lint), Soyabean, Arhar/Tur, Potato, Onion, Tomato).
+
+2.2 CANDIDATE INPUT FEATURES & ROLE OF AREA_HECTARES
+  Eligible Feature Set:
+  1. State (Categorical, 33 unique): Macro agro-climatic region.
+  2. District (Categorical, 646 unique): District administrative boundary.
+  3. Crop_Year (Integer / Numeric Trend, 1997-2014): Long-term technological progress indicator.
+  4. Season (Categorical, 6 unique): Kharif, Rabi, Summer, Autumn, Winter, Whole Year.
+  5. Crop (Categorical, 9 unique): Target commodity.
+  6. Crop_Group (Categorical, 5 unique): Cereals, Vegetables, Pulses, Oilseeds, Fiber Crops.
+  7. Is_Vegetable_Group (Boolean): Grouping flag for pooled vegetable modeling.
+  8. Area_Hectares (Continuous Float64, min 0.04 ha, median 2,196.5 ha, mean 26,011 ha, max 687,000 ha).
+
+  Verified Domain Role of Area_Hectares:
+  - Represents total gross cultivated district acreage for that crop-season, NOT individual plot size.
+  - Serves as a proxy for regional crop concentration and agricultural specialization. High acreage indicates
+    primary production belts with specialized supply chains; low acreage indicates secondary or dispersed cultivation.
+
+2.3 STRICT DATA LEAKAGE PREVENTION (YIELD PIPELINE)
+  The following columns MUST BE EXCLUDED from the feature matrix:
+  * Production_Raw & Production_MT: Because Crop_Yield_MT_per_Hectare = Production_MT / Area_Hectares, including
+    either production column provides the mathematical numerator of the target, yielding a trivial, fake R^2=1.0.
+    At prediction time, harvest production is completely unknown.
+  * Production_Unit: Excluded as it directly indicates Cotton conversion metadata.
+  * Is_Zero_Production & Yield_Anomaly_Flag: Derived post-hoc from target values; using them constitutes direct target leakage.
+
+2.4 ZERO-PRODUCTION (230 ROWS) & ANOMALY HANDLING
+  * Verified Counts: Exactly 230 rows in cleaned dataset have Production_Raw == 0.0 and Yield == 0.0.
+  * Crop Breakdown: Tomato: 93 | Maize: 64 | Cotton(lint): 32 | Arhar/Tur: 19 | Soyabean: 6 | Onion: 5 | Rice: 4 | Potato: 4 | Wheat: 3.
+  * Technical Handling Protocol:
+    - To allow logarithmic target transformation log(1 + y) or log(y) without zero-truncation distortion, the 230 zero-production
+      records are EXCLUDED from training the continuous positive-yield regression models.
+    - The primary regression pipeline is explicitly defined and evaluated as predicting expected conditional harvest yield:
+      E[Yield | Yield > 0].
+    - Zero-production instances are evaluated separately as an edge-case subset during validation.
+  * High Yield Outliers (63 records): Yields exceeding biological upper limits (e.g. Maize > 15 MT/ha, Cotton lint > 3 MT/ha,
+    Onion > 50 MT/ha) reflect clerical data entry errors in the government census and are excluded from training.
+
+2.5 TOMATO DATA SCARCITY & VEGETABLE GROUPING STRATEGY
+  * Empirical Reality: Tomato contains only 368 total rows (275 non-zero rows) across 5 non-consecutive years.
+  * Solution: Do NOT train a standalone, complex isolated ML model for Tomato (high risk of severe overfitting).
+  * Multi-Task Architecture: Train a Unified Vegetable Group Model combining Potato (6,887), Onion (6,984), and
+    Tomato (368) — total 14,239 records. The model uses 'Crop' as a feature, enabling Tomato to borrow statistical
+    regularity, soil responses, and weather elasticity from Potato and Onion.
+
+2.6 TEMPORAL TRAIN-TEST SPLITTING STRATEGY (CROP YIELD)
+  * Training Set (1997–2011)   : 15 continuous years (~55,300 rows, ~84.0% of data).
+  * Validation Set (2012–2013) : 2 continuous years (~7,400 rows, ~11.2% of data) for tuning and early stopping.
+  * Holdout Test Set (2014)    : 1 full terminal year (~3,115 rows, ~4.8% of data) for true future evaluation.
+
+3. PIPELINE 2 — CROP PRICE PREDICTION STRATEGY
+--------------------------------------------------------------------------------
+3.1 DATASET SCHEMA & DATE COVERAGE CONFIRMATION
+  * Source: datasets/processed/mandi_prices_selected_crops.parquet (3,157,735 rows, 12 columns).
+  * Verified Arrival_Date Coverage:
+    - Earliest Arrival Date: 2015-01-01
+    - Latest Arrival Date in Selected Crops Dataset: 2026-04-20 (752 records on final date).
+    - Note on All-Years Parquet: mandi_prices_all_years.parquet extends to 2026-04-21 with exactly 1 record,
+      which belongs to an unapproved commodity. For our 9 target crops, the actual final date is 2026-04-20.
+  * Target Variable: Modal_Price (Rs./Quintal, 0 nulls, median 1,879 Rs/Qtl, mean 2,326 Rs/Qtl).
+
+3.2 PRICE DATA GRAIN & FEATURE LEAKAGE PREVENTION
+  * Data Grain Audit: 6.54% of (Market, Commodity, Arrival_Date) occurrences have multiple rows on the same date,
+    corresponding to different Varieties and Grades trading simultaneously. In addition, market names repeat across states.
+  * Strict Grouping Key for Lags & Rolling Features:
+    All lag and rolling features MUST BE PARTITIONED BY: (State, District, Market, Commodity, Variety, Grade, Year).
+    This guarantees that previous-price features cannot accidentally use another variety or grade's price quote.
+  * Handling Duplicate-Date Observations: If multiple records exist for the exact same full key on the same date,
+    they are aggregated to the daily median modal price before applying .shift(1) and rolling window calculations.
+  * Strict .shift(1) Requirement: All rolling statistics must operate on Series.shift(1):
+    Rolling_Feature_t = Rolling(Series.shift(1), window=W).
+  * Partitioning Across Multi-Year Gaps: Rolling windows must NEVER roll across calendar year boundaries
+    (e.g. Jan 2020 must NOT roll over Dec 2015). All statistics are grouped by Year.
+  * Irregular Trading Days: Non-continuous market trading is handled using calendar-time windows (e.g. '7D', '14D'
+    offsets) paired with an explicit gap feature: Days_Since_Last_Arrival = Arrival_Date_t - Arrival_Date_{t-1}.
+  * Exclusion of Current-Day Min_Price & Max_Price: Same-day Min_Price (0.975 correlation) and Max_Price are unknown
+    at forecast horizons and must not enter model features.
+
+3.3 CHRONOLOGICAL TRAIN-TEST SPLITTING STRATEGY (PRICE PIPELINE)
+  To eliminate lookahead bias and reflect authentic commercial deployment, data is split strictly chronologically:
+  1. Historical Training Set : Jan 1, 2015 to Aug 31, 2025 (~2,800,000 rows, ~88.7% of data)
+  2. Validation Set          : Sep 1, 2025 to Dec 31, 2025 (~255,000 rows, ~8.1% of data)
+     - Captures the major Kharif post-monsoon market arrival peak for hyperparameter tuning and early stopping.
+  3. Future Holdout Test Set : Jan 1, 2026 to Apr 20, 2026 (~103,000 rows, ~3.2% of data)
+     - Evaluates true forward-looking generalization on real future market dates.
+
+4. MODEL ALGORITHM EVALUATION & SELECTION HIERARCHY
+--------------------------------------------------------------------------------
+Rather than replacing the original algorithm plan, a progressive 3-stage benchmarking hierarchy is established:
+
+STAGE 1: INTERPRETABLE BASELINE MODELS
+  1. Linear Regression (with Ridge/L2 Regularization):
+     - Advantages: Fast, deterministic, interpretable coefficients.
+     - Disadvantages: Cannot capture non-linear market elasticity or agricultural diminishing returns; struggles
+       with high-cardinality one-hot encoding (5,571 markets + 646 districts creates a 6,000+ sparse column matrix).
+     - Role: Serves as the mandatory linear baseline.
+  2. Single Decision Tree Regressor:
+     - Advantages: Simple, non-linear, intuitive decision rules.
+     - Disadvantages: High variance, prone to severe overfitting on noisy mandi prices.
+     - Role: Establishes single-tree performance floor.
+
+STAGE 2: TRADITIONAL TREE ENSEMBLES
+  3. Random Forest Regressor:
+     - Advantages: Bagging ensemble, highly robust against noise, low variance.
+     - Disadvantages: Large memory footprint and slow inference on 3.15 million rows with thousands of discrete markets.
+     - Role: Core benchmark for Crop Yield (65,866 rows); baseline ensemble for Crop Price.
+  4. XGBoost Regressor (with Hist gradient boosting):
+     - Advantages: Second-order gradient boosting, depth-wise tree growth, effective L1/L2 regularization.
+     - Disadvantages: Requires manual target encoding or one-hot pipelines for high-cardinality categorical features.
+     - Role: Standard boosting benchmark across both pipelines.
+
+STAGE 3: ADVANCED GRADIENT BOOSTERS FOR HIGH-CARDINALITY TABULAR DATA
+  5. LightGBM Regressor (Distinct Advantages):
+     - Native Categorical Support: Employs integer-encoded categorical splits (Fisher's exact optimal subset partitioning)
+       without one-hot explosion. Essential for handling 5,571 mandis and 646 districts efficiently.
+     - Speed & Memory: Histogram-based binning trains 5-10x faster with 1/3 the RAM of standard GBDTs on 3.15M rows.
+     - Role: Primary production candidate for Crop Price and Crop Yield.
+  6. CatBoost Regressor (Distinct Advantages):
+     - Ordered Target Encoding: Computes target statistics over online random permutations, mathematically preventing
+       target leakage during categorical encoding.
+     - Native Interaction Processing: Automatically builds combinations of categorical features (e.g. Market x Commodity).
+     - Role: Primary production candidate for highest out-of-time test accuracy.
+
+RECOMMENDED SELECTION PROTOCOL:
+Train all 6 algorithm families across identical training splits. Compare against the Holdout Test Set using natural-unit
+metrics (MAE, RMSE, R^2, WAPE) to certify the winning model transparently.
+
+5. RIGOROUS EVALUATION FRAMEWORK & METRIC SPECIFICATIONS
+--------------------------------------------------------------------------------
+5.1 INVERSE-TRANSFORMATION REQUIREMENT
+  - When training models on transformed targets (e.g. log(1 + Yield) or log(Modal_Price)), all model predictions
+    MUST BE INVERSE-TRANSFORMED back into natural units (Metric Tonnes/Hectare and Rupees/Quintal) before computing
+    evaluation metrics. Metrics reported in log-space mask massive real-world dollar/tonnage errors.
+
+5.2 CORE EVALUATION METRICS FOR BOTH PIPELINES
+  1. Mean Absolute Error (MAE):
+     - Yield Unit: MT/ha | Price Unit: Rs./Quintal.
+     - Direct, intuitive, robust interpretation of the average expected prediction error.
+  2. Root Mean Squared Error (RMSE):
+     - Heavily penalizes large forecasting misses (critical for commercial agricultural risk).
+  3. Coefficient of Determination (R^2):
+     - Proportion of variance explained relative to naive baseline.
+
+5.3 LIMITATIONS OF MAPE & MATHEMATICAL DEFINITION OF WAPE
+  - Mathematical Breakdown of MAPE on Zeroes:
+    MAPE = (1/n) * Sum( |y_i - y_hat_i| / y_i ) * 100
+    When actual y_i = 0 (such as zero-production yield records), division by zero occurs, producing undefined/infinite values.
+    Furthermore, for small positive yields (e.g. 0.05 MT/ha), minor errors produce distorted 1,000%+ errors that skew the mean.
+  - Weighted Absolute Percentage Error (WAPE):
+    WAPE = ( Sum( |y_i - y_hat_i| ) / Sum( y_i ) ) * 100
+    WAPE aggregates absolute errors over total actual volume. Note that WAPE is strictly non-negative (>= 0), but it is NOT
+    bounded by 100% when models over-predict (e.g. if actual is 100 and prediction is 1,000, WAPE = 900%). Furthermore,
+    WAPE is undefined if Sum(y_i) == 0. MAE and RMSE remain the foundational unconditional metrics.
+
+5.4 DEFINITION OF NAIVE BASELINES & FALLBACK HIERARCHY
+  All baselines are computed STRICTLY ON TRAINING DATA to prevent leakage:
+  * Crop Yield Baseline (Hierarchical Fallback):
+    - Level 1: Historical Median Yield for (District, Crop) in training set (1997-2011).
+    - Level 2: Historical Median Yield for (State, Crop) in training set (if district unseen in training data).
+    - Level 3: National Historical Median Yield for (Crop) in training set (if state-crop unseen in training data).
+    - Level 4: Global training set median yield.
+  * Crop Price Baseline:
+    - 1-Day Lag Persistence: y_hat_t = y_{t-1} (yesterday's observed price in that exact state-district-market-commodity-variety-grade).
+    - 14-day trailing market moving average computed strictly on past quotes within the current year.
+
+6. UNRESOLVED DATA LIMITATIONS & SYSTEM BOUNDARIES
+--------------------------------------------------------------------------------
+  The following empirical constraints cannot be resolved without new external data integration:
+  1. Discontinuous Multi-Year Mandi Price Records:
+     - 5-year gaps between 2015, 2020, and 2025 prevent continuous multi-year auto-regressive time-series (ARIMA/Prophet).
+     - System Boundary: Models must operate as supervised tabular regressors with intra-year temporal and cyclical features.
+  2. Nominal Price Drift (Macroeconomic Inflation):
+     - Nominal prices in 2025/2026 are systematically higher than 2015 due to 11 years of currency inflation.
+     - System Boundary: Year feature acts as a trend proxy; models without macroeconomic index inputs cannot fully decouple
+       pure supply-demand shifts from general currency inflation.
+  3. Unrecorded Weather & Soil Agronomics:
+     - The crop yield dataset contains annual district summaries but lacks daily precipitation, heatwaves, or soil NPK.
+     - System Boundary: District and Season serve as geographical proxies for historical climate regimes.
+  4. Tomato Sample Scarcity (368 Records):
+     - Insufficient sample volume for standalone complex modeling. Reliant on pooled multi-task vegetable grouping.
+================================================================================
+STRATEGY CERTIFICATION: FULLY AUDITED & APPROVED FOR PHASE 3 ML TRAINING
+================================================================================

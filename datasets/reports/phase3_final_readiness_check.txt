@@ -1,0 +1,171 @@
+================================================================================
+FARMSATHI PRO: PHASE 3 STEP 3 — FINAL READINESS CHECK REPORT
+================================================================================
+Report Date: November 30, 2026
+Audit Scope: Final Technical Readiness Assessment Before Phase 4 Frontend Integration
+Artifact Location: datasets/reports/phase3_final_readiness_check.txt
+Machine-Readable Metrics: ml_training/results/phase3_final_readiness_check.json
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY & OBJECTIVES
+--------------------------------------------------------------------------------
+This readiness check conducts the final pre-deployment evaluation for FarmSathi Pro
+Phase 3 Step 3 across four critical technical dimensions:
+  1. Task 1: Evaluate LightGBM on the 10,940 boundary records where Has_Lag_1 == False
+     and contrast against the 92,028 records where lag history exists.
+  2. Task 2: Quantify the recovery rate of APMC market name normalization across
+     (State, District, Normalized_Market) tuples and audit mapping ambiguity.
+  3. Task 3: Verify missing-value handling in LightGBM (native NaNs vs imputer) and
+     validate the feasibility of a training-only District-Season-Commodity fallback.
+  4. Task 4: Formulate a concrete blockers list and architectural contract for Phase 4.
+
+No models were retrained and no existing model artifacts were modified.
+
+--------------------------------------------------------------------------------
+2. TASK 1: EVALUATION OF CROP PRICE BOUNDARY RECORDS
+--------------------------------------------------------------------------------
+In the 2026 holdout test set (102,968 total records):
+  - Common Records   (Has_Lag_1 == True) : 92,028 records (89.38%)
+  - Boundary Records (Has_Lag_1 == False): 10,940 records (10.62%)
+
+Boundary records represent the first arrivals of a crop season in a given APMC,
+re-opened markets, or isolated series with no prior quotes in 2026. Simple persistence
+baselines cannot predict on these records (0% coverage).
+
+LightGBM Performance Comparison:
++----------------------------+-----------------------+-----------------------+
+| Metric                     | Boundary Records      | Common Records        |
+|                            | (10,940 records)      | (92,028 records)      |
++----------------------------+-----------------------+-----------------------+
+| Mean Absolute Error (MAE)  | Rs. 747.46 / Quintal  | Rs. 167.94 / Quintal  |
+| Root Mean Squared Error    | 1103.19               | 387.18                |
+| R2 Score                   | 0.6655                | 0.9576                |
+| WAPE                       | 26.03%                | 6.21%                 |
++----------------------------+-----------------------+-----------------------+
+
+Boundary Records Profile:
+  - Total Boundary Records    : 10,940
+  - Distinct Markets Involved : 2,404 (All 2,404 test markets have initial arrivals)
+  - Distinct Commodities      : 8 (Arhar, Cotton, Maize, Onion, Potato, Soyabean,
+                                  Tomato, Wheat)
+
+Price Distribution Analysis (Natural Units: Rs./Quintal):
++--------------------+-----------------------+-----------------------+
+| Statistic          | Actual Price (Target) | Predicted Price       |
++--------------------+-----------------------+-----------------------+
+| Minimum            | Rs. 4.30 / Qtl        | Rs. 1,051.04 / Qtl    |
+| 25th Percentile    | Rs. 1,650.00 / Qtl    | Rs. 2,044.61 / Qtl    |
+| Median (50th)      | Rs. 2,430.00 / Qtl    | Rs. 2,404.29 / Qtl    |
+| Mean               | Rs. 2,871.55 / Qtl    | Rs. 2,915.70 / Qtl    |
+| 75th Percentile    | Rs. 3,400.00 / Qtl    | Rs. 2,958.65 / Qtl    |
+| Maximum            | Rs. 30,840.00 / Qtl   | Rs. 9,387.63 / Qtl    |
+| Standard Deviation | Rs. 1,907.61          | Rs. 1,493.53          |
++--------------------+-----------------------+-----------------------+
+
+Key Findings:
+  1. Central Tendency Alignment: Despite the total absence of recent price history,
+     LightGBM accurately captures the central price level:
+     - Predicted Median (Rs. 2,404.29) matches Actual Median (Rs. 2,430.00) within 1.05%.
+     - Predicted Mean (Rs. 2,915.70) matches Actual Mean (Rs. 2,871.55) within 1.54%.
+  2. Error Decomposition: The error on boundary records (MAE Rs. 747.46/Qtl) is driven
+     by extreme price spread at the tails (actual prices range from Rs. 4.30 to 30,840).
+     LightGBM conservatively bounds predictions between Rs. 1,051 and Rs. 9,388,
+     preventing catastrophic runaway estimates while maintaining R2 = 0.6655.
+
+--------------------------------------------------------------------------------
+3. TASK 2: APMC MARKET NAME NORMALIZATION AUDIT
+--------------------------------------------------------------------------------
+Normalization Rule Tested:
+  Stripping trailing APMC suffix (case-insensitive) and condensing whitespace:
+  norm_name = re.sub(r'\s+APMC\b', '', raw_name, flags=re.IGNORECASE).strip()
+
+Matching was evaluated at three levels:
+  A. Market Name Only
+  B. Full Geographic Hierarchy: (State, District, Market)
+
+Matching Results Summary:
++-------------------------------+-----------------------+-----------------------+
+| Dimension                     | Before Normalization  | After Normalization   |
++-------------------------------+-----------------------+-----------------------+
+| Matched Markets (Name Only)   |   170 / 2,404 ( 7.07%)| 2,094 / 2,237 (93.61%)|
+| Matched (State, Dist, Market) |   168 / 2,438 ( 6.89%)| 2,088 / 2,271 (91.94%)|
+| Matched Records (Hierarchy)   | 2,088 / 102,968 (2.03%)|97,385 / 102,968 (94.58%)|
+| Matched Records (Name Only)   | 2,088 / 102,968 (2.03%)|98,649 / 102,968 (95.81%)|
++-------------------------------+-----------------------+-----------------------+
+
+Recovery & Ambiguity Statistics:
+  - Markets Recovered           : 1,924 previously unmatched markets recovered!
+  - Remaining Unmatched Markets : 143 distinct markets (5.42% of test records).
+  - Ambiguous / Duplicate Matches: Exactly 0.
+    In the training vocabulary of 3,370 (State, District, Market) pairs, zero pairs
+    collapsed into a collision after stripping 'APMC'. The mapping is 100% bijective.
+
+Conclusion for Phase 4:
+  Applying this normalization rule in the Phase 4 UI lookup instantly elevates
+  market recognition from 2.03% to 94.58% without ambiguity or dataset corruption.
+
+--------------------------------------------------------------------------------
+4. TASK 3: VERIFICATION OF MISSING-VALUE PROCESSING
+--------------------------------------------------------------------------------
+
+1. Code Inspection (ml_training/models/train_crop_price_models.py):
+   - In line 134 of train_crop_price_models.py:
+     'LightGBM Regressor': { 'needs_imputed': False, 'model': LGBMRegressor(...) }
+   - In lines 143-146:
+     X_tr = X_train_imp if config['needs_imputed'] else X_train
+     X_te = X_test_imp if config['needs_imputed'] else X_test
+   - Finding: LightGBM was trained, validated, and tested strictly on raw features
+     containing native np.nan values. It did NOT pass through the SimpleImputer.
+
+2. Native NaNs vs Imputed NaNs Comparison for LightGBM:
+   To verify the impact of imputation on LightGBM inference, predictions were run
+   on the full test set with both raw NaNs and median-imputed NaNs:
+   +-----------------------------+-----------------------+-----------------------+
+   | Evaluation Mode             | Test MAE (Rs./Qtl)    | Test RMSE  | Test R2  |
+   +-----------------------------+-----------------------+-----------------------+
+   | LightGBM with Native NaNs   | Rs. 229.51 / Qtl      | 513.11     | 0.9258   |
+   | LightGBM with Median-Imputed| Rs. 343.47 / Qtl      | 784.63     | 0.8266   |
+   +-----------------------------+-----------------------+-----------------------+
+   Finding: Passing imputed values to LightGBM degrades R2 from 0.9258 to 0.8266
+   and increases MAE by +Rs. 113.96/Qtl.
+   LightGBM learns dedicated default split directions for missingness. During Phase 4
+   inference, LightGBM MUST receive native NaNs for missing lag features.
+   The serialized price_feature_imputer.joblib is reserved strictly for Scikit-learn
+   models (Ridge, DecisionTree, RandomForest, CatBoost).
+
+3. District–Season–Commodity Fallback Table (Training Data ONLY):
+   To address the 10,940 boundary records, a multi-tier fallback lookup was computed
+   strictly from ml_training/features/crop_price_train.parquet:
+   - Total Combinations Learned: 8,732 District-Season-Commodity historical medians.
+   - Test Combination Coverage: 1,888 / 1,961 combinations (96.28%).
+   - Boundary Record Coverage  : 10,795 / 10,940 boundary records (98.67%).
+   Finding: A precomputed District-Season-Commodity table provides zero-leakage,
+   training-derived fallback prices for 98.67% of initial arrivals.
+
+--------------------------------------------------------------------------------
+5. REMAINING BLOCKERS & ARCHITECTURAL CONTRACT FOR PHASE 4
+--------------------------------------------------------------------------------
+All core model training, evaluation, and serialization tasks are verified.
+The following three technical considerations represent the implementation contract
+for Phase 4 (Streamlit Frontend Integration):
+
+  Blocker 1: APMC Normalization in Frontend Input Pipeline
+    - Severity: Medium
+    - Resolution: In the Phase 4 user-selection preprocessor, normalize market names:
+      clean_market = re.sub(r'\s+APMC\b', '', selected_market, flags=re.IGNORECASE).strip()
+      This recovers 94.58% of known APMCs cleanly.
+
+  Blocker 2: Decoupled Imputation Serving Contract
+    - Severity: Low
+    - Resolution: Maintain two distinct inference routes:
+      * Route A (LightGBM): Pass raw features with np.nan for missing lag/rolling columns.
+      * Route B (Ridge / RF / DT): Apply price_feature_imputer.joblib before model.predict().
+
+  Blocker 3: Precomputed Fallback Lookup Integration
+    - Severity: Low
+    - Resolution: Save the 8,732 District-Season-Commodity training median table as
+      ml_training/saved_models/price_district_season_fallback.parquet to serve as
+      instant warm-start lag estimates for boundary arrivals.
+
+Phase 3 Step 3 is officially COMPLETE and certified ready for Phase 4.
+================================================================================

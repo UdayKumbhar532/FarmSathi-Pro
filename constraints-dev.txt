@@ -1,0 +1,6 @@
+# Reproducible development, training & security-audit constraints (Python 3.13.7)
+# Usage: pip install -r requirements-dev.txt -c constraints-dev.txt
+-c constraints.txt
+catboost==1.2.10
+psutil==7.2.2
+pip-audit==2.10.1

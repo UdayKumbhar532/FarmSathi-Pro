@@ -1,0 +1,13 @@
+Metric,Count,Percentage,Notes
+Raw Dataset Rows,246091,100.0,Original raw CSV rows
+Retained Clean Rows,65866,26.764895912487656,"Target crops, 1997-2014, valid production"
+Total Excluded Rows,180225,73.23510408751235,Sum of all excluded categories
+  - Excluded: Non-Target Crops,179522,72.94943740323701,115 non-approved crops
+  - Excluded: 2015 Records,187,0.0759881507247319,Severe geographic truncation (Odisha/Sikkim only)
+  - Excluded: Missing Production,516,0.20967853355059715,Unrecorded harvest (1997-2014)
+Retained: Normal Yield Records,65573,99.55515744086479,Pristine empirical yield without flags
+Retained: Zero Production Records,230,0.34919381775119185,"Flagged separately, not silently deleted"
+  - Genuine Drought Zeroes,137,0.20799805666049254,Concentrated in 2002-2003 drought years
+  - Suspicious Tomato Zeroes,93,0.14119576109069928,Madhya Pradesh 2002-2003 unrecorded reporting
+Retained: High Yield Outliers,63,0.09564874138402212,Flagged for review (> agronomic biological maximum)
+Retained: Negative / Infinite Yield,0,0.0,0 negative or infinite values found

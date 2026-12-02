@@ -1,0 +1,343 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 STEP 4.1 — DASHBOARD INTEGRATION AUDIT REPORT
+================================================================================
+Report Date: December 1, 2026
+Audited File: pages/p1_dashboard.py (Lines 1–169)
+Status: AUDIT COMPLETE (Read-Only — No Code Modified)
+Artifact Location: datasets/reports/phase4_dashboard_integration_audit.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+An exhaustive audit of pages/p1_dashboard.py and its supporting data sources
+confirms that the FarmSathi Pro Dashboard is currently 100% disconnected from
+real processed datasets, trained Phase 3 ML models, and live user predictions.
+
+Every KPI metric card, all three Plotly visualizations, and the Recent
+Prediction Activity feed currently render hardcoded placeholder values or
+synthetic random-number generators from utils/sample_data.py, including crops
+outside the platform's 9 approved staple crops (Chilli, Groundnut, Mustard,
+Bajra, Sugarcane, Barley, Chickpea, Watermelon, etc.).
+
+Simultaneously, nearly all real data sources required to power a truthful,
+high-speed live Dashboard ALREADY EXIST on disk:
+  - datasets/processed/crop_yield_cleaned.parquet (65,866 rows; 65,636 positive)
+  - datasets/processed/mandi_prices_selected_crops.parquet (3,157,735 rows)
+  - ml_training/features/crop_price_train.parquet (already cached via get_price_ui_metadata)
+  - ml_training/results/crop_yield_model_metrics.json (6 trained yield models)
+  - ml_training/results/crop_price_model_metrics.json (6 trained price models)
+
+The single missing runtime source is a shared live user-prediction history
+store connecting pages/p2_yield.py and pages/p3_price.py to pages/p1_dashboard.py
+and pages/p6_history.py.
+
+--------------------------------------------------------------------------------
+2. COMPONENT-BY-COMPONENT AUDIT MATRIX (pages/p1_dashboard.py)
+--------------------------------------------------------------------------------
+
+A. TOP HERO WELCOME BANNER (Lines 24–33)
+----------------------------------------
+  1. Current Displayed Value / Behaviour:
+     Displays `datetime.date.today()` formatted date alongside static text
+     `Kharif & Rabi Season`, title `Welcome to FarmSathi Pro`, and subtitle.
+  2. Current Status:
+     PARTIALLY DYNAMIC (date is real) / STATIC (season label is hardcoded).
+  3. Correct Real Data Source:
+     System date + `assign_price_season(today.month)` from
+     services/prediction_engine.py (returns Kharif, Rabi, or Zaid dynamically).
+  4. Availability:
+     ALREADY AVAILABLE in services/prediction_engine.py.
+  5. Required Implementation:
+     Replace hardcoded `Kharif & Rabi Season` with `{assign_price_season(today.month)} Season`.
+
+B. DEMONSTRATION WARNING BANNER (Line 35)
+------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     Calls `demo_banner("⚠️ Demonstration Mode: Dashboard previews utilize
+     standard agricultural benchmark datasets. Real-time predictions will connect
+     in Phase 2.")`.
+  2. Current Status:
+     STATIC / OBSOLETE Phase 1 placeholder text.
+  3. Correct Real Data Source:
+     Actual integration state: real historical datasets (1997–2014 Crop Yield,
+     2015–2026 Agmarknet Mandi Prices) + live XGBoost/LightGBM session inference.
+  4. Availability:
+     ALREADY AVAILABLE.
+  5. Required Implementation:
+     Replace `demo_banner(...)` with an accurate `st.info(...)` / status banner
+     describing live historical dataset analytics and session prediction tracking.
+
+C. KPI CARD 1: "Total Predictions" (Lines 39–45)
+------------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     Hardcoded `value="836"`, `delta="+18% from last month"`.
+     (Note: `DASHBOARD_STATS` is imported on line 12 but unused inline.)
+  2. Current Status:
+     MOCK / HARDCODED fake metric.
+  3. Correct Real Data Source:
+     Count of genuine user-generated predictions executed through the live
+     XGBoost Yield and LightGBM Price inference engines (stored in a shared
+     session/persistent prediction history store, e.g.,
+     `st.session_state["prediction_history"]` initialized empty, NOT seeded
+     with the 12 fake records in `get_prediction_history()`).
+     *CRITICAL RULE*: Never substitute dataset row counts (65,866 / 3,157,735)
+     or training row counts (55,216 / 2,854,561) as user prediction counts.
+  4. Availability:
+     PARTIALLY AVAILABLE — Inference engines work, but p2_yield.py and
+     p3_price.py do not yet append outputs to a shared history store.
+  5. Required Implementation:
+     Create a lightweight prediction logging helper (e.g. in services/history_service.py
+     or utils/history.py backed by st.session_state + optional local JSON/CSV
+     persistence) called on successful predictions in p2_yield.py and p3_price.py.
+     Display real count (`0` initially with delta `"Run Yield or Price predictions"`
+     when empty, or `"{N} total ({y} yield, {p} price)"` once predictions run).
+
+D. KPI CARD 2: "Average Crop Yield" (Lines 46–52)
+-------------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     Hardcoded `value="3.42 t/ha"`, `delta="Across 15 key crops"`.
+  2. Current Status:
+     MOCK / HARDCODED (both value 3.42 and crop count 15 are incorrect).
+  3. Correct Real Data Source:
+     datasets/processed/crop_yield_cleaned.parquet (`Crop_Yield_MT_per_Hectare > 0`,
+     65,636 positive-yield records across 9 approved crops, 1997–2014).
+     Verified real values:
+       - Unweighted Mean (positive yield): 4.08 MT/ha
+       - Median (positive yield): 1.84 MT/ha
+       - Scope: Across 9 approved crops (33 States, 646 Districts)
+  4. Availability:
+     ALREADY AVAILABLE in datasets/processed/crop_yield_cleaned.parquet.
+  5. Required Implementation:
+     Compute from cached read-only summary of crop_yield_cleaned.parquet;
+     display e.g. `4.08 MT/ha` (or `Median: 1.84 MT/ha`) with accurate delta
+     `"Median 1.84 MT/ha · 9 approved crops"`.
+
+E. KPI CARD 3: "Average Market Price" (Lines 53–59)
+---------------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     Hardcoded `value="₹2,450/qtl"`, `delta="APMC wholesale benchmark"`.
+  2. Current Status:
+     MOCK / HARDCODED fake benchmark.
+  3. Correct Real Data Source:
+     datasets/processed/mandi_prices_selected_crops.parquet (`Modal_Price`).
+     Verified real values:
+       - Latest Year (2026, 102,968 records): Mean ₹2,723/qtl | Median ₹2,300/qtl
+       - All Years (2015–2026, 3,157,735 records): Mean ₹2,326/qtl | Median ₹1,879/qtl
+  4. Availability:
+     ALREADY AVAILABLE in datasets/processed/mandi_prices_selected_crops.parquet.
+  5. Required Implementation:
+     Compute from cached read-only summary (preferring 2026 Mean ₹2,723/qtl
+     or 2026 Median ₹2,300/qtl with clear scope label `"2026 APMC Mean · Median ₹2,300"`).
+
+F. KPI CARD 4: "Models Available" (Lines 60–66)
+-----------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     Hardcoded `value="4 ML Models"`, `delta="Linear, Tree, RF, XGB"`.
+  2. Current Status:
+     STATIC / OUTDATED (reflects Phase 1 target list rather than Phase 3 actuals).
+  3. Correct Real Data Source:
+     ml_training/results/crop_yield_model_metrics.json and
+     ml_training/results/crop_price_model_metrics.json.
+     Verified real values:
+       - 6 regression algorithms trained per pipeline (12 trained `.joblib` models):
+         Ridge, Decision Tree, Random Forest, XGBoost, LightGBM, CatBoost.
+       - 2 Primary Production Models active: XGBoost (Yield) & LightGBM (Price).
+  4. Availability:
+     ALREADY AVAILABLE in ml_training/results/*.json and ml_training/saved_models/.
+  5. Required Implementation:
+     Read trained model counts dynamically from the Phase 3 result JSONs
+     (display e.g. `value="6 Algorithms"` or `"12 Trained"`, `delta="Primary: XGBoost & LightGBM"`).
+
+G. CHART 1: "Crop Production Overview" (Lines 74–82)
+----------------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     Calls `get_crop_production_data()` in utils/sample_data.py, rendering
+     hardcoded production numbers (`104,800`, `97,350`, ...) for `CROPS[:8]`
+     including Chilli and Groundnut.
+  2. Current Status:
+     MOCK / SYNTHETIC.
+  3. Correct Real Data Source:
+     datasets/processed/crop_yield_cleaned.parquet (`Production_MT` aggregated
+     by `Crop` across the 9 approved crops).
+     Verified 2014 production totals (MT) across the 9 crops:
+       Rice (104.0M), Wheat (42.0M), Potato (28.7M), Maize (16.8M),
+       Soyabean (2.4M), Onion (2.3M), Cotton(lint) (2.3M), Arhar/Tur (1.3M),
+       Tomato (0.83M).
+  4. Availability:
+     ALREADY AVAILABLE in datasets/processed/crop_yield_cleaned.parquet.
+  5. Required Implementation:
+     Replace `get_crop_production_data()` with a cached aggregation of
+     `Production_MT` by `Crop` for the latest complete national year (`2014`,
+     or toggleable `2014` vs `1997–2014 Total`) across all 9 approved crops.
+
+H. CHART 2: "Crop Yield Comparison (t/ha)" (Lines 84–92)
+--------------------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     Calls `get_yield_comparison()` in utils/sample_data.py, plotting hardcoded
+     `Yield_T_Ha` vs a fabricated `Target` column (`[3.00, 4.00, ...]`) for
+     8 crops including unapproved Groundnut, Mustard, and Bajra.
+  2. Current Status:
+     MOCK / FABRICATED (both values and "Target Yield" benchmark are invented).
+  3. Correct Real Data Source:
+     datasets/processed/crop_yield_cleaned.parquet (`Crop_Yield_MT_per_Hectare > 0`).
+     No "National Target Yield" dataset exists in the project; inventing target
+     bars violates data integrity. Instead, compare real observed metrics across
+     the 9 approved crops: e.g., `Weighted Yield (Total Production / Total Area)`
+     vs `Median District Yield` (or `1997–2011 Train Mean` vs `2014 Test Mean`).
+  4. Availability:
+     ALREADY AVAILABLE for real observed yields (Target benchmark unavailable
+     and must be removed).
+  5. Required Implementation:
+     Replace `get_yield_comparison()` with real per-crop yield statistics across
+     all 9 approved crops from `crop_yield_cleaned.parquet` (charting e.g.
+     Mean vs Median Yield in MT/ha, clearly labeled with real column names).
+
+I. CHART 3: "Market Price Trends" (Lines 97–107)
+------------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     Selectbox `CROPS[:8]` (includes Chilli, Groundnut) + calls
+     `get_monthly_price_data(price_crop)` which generates synthetic random
+     numbers (`np.random.randint(-300, 400, 12)` and fixed ±12% Min/Max).
+  2. Current Status:
+     MOCK / RANDOMIZED.
+  3. Correct Real Data Source:
+     Real monthly percentiles (`25th Pct`, `Median Modal`, `75th Pct`) from
+     `ml_training/features/crop_price_train.parquet` (already pre-aggregated in
+     `services/prediction_engine.py::get_price_ui_metadata()["monthly_baseline"]`)
+     OR `datasets/processed/mandi_prices_selected_crops.parquet`, strictly
+     restricted to the 9 approved commodities.
+  4. Availability:
+     ALREADY AVAILABLE via `get_price_ui_metadata()` and `mandi_prices_selected_crops.parquet`.
+  5. Required Implementation:
+     Populate dropdown strictly with the 9 approved commodities and plot real
+     monthly Agmarknet price percentiles (25th, Median Modal, 75th) with real
+     observation counts.
+
+J. SECTION 4: "Recent Prediction Activity" (Lines 109–129)
+----------------------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     Calls `get_prediction_history().head(5)` from utils/sample_data.py,
+     rendering 5 hardcoded dummy records (`PH-001` to `PH-005`, e.g., Rice
+     in Guntur, Cotton in Nagpur, Tomato in Lasalgaon).
+  2. Current Status:
+     MOCK / STATIC. Disconnected from real predictions run on Yield & Price pages
+     and inconsistent even with empty cleared history.
+  3. Correct Real Data Source:
+     Real user predictions generated by `predict_crop_yield()` and
+     `predict_crop_price()`, logged into shared prediction history (also shared
+     with `pages/p6_history.py`).
+  4. Availability:
+     NEEDS IMPLEMENTATION (shared history logging service/helper).
+  5. Required Implementation:
+     Replace `get_prediction_history()` call with real logged predictions from
+     session/persistent store (`latest 5`, newest first). If no predictions have
+     been executed yet, render a clean empty-state card prompting the user to
+     run a Crop Yield or Crop Price prediction rather than showing fake items.
+
+K. SECTION 5: "Quick Actions" (Lines 131–147)
+---------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     4 interactive navigation cards launching `Crop_Yield_Prediction`,
+     `Crop_Price_Prediction`, `Market_Insights`, `Model_Analytics`.
+     Routing logic (`st.session_state["current_page"] = page_key`) is real.
+     However, two descriptions are factually inaccurate:
+       - Yield card: "Estimate productivity from soil & rainfall inputs"
+       - Price card: "Forecast wholesale mandi modal rates for 7 days"
+  2. Current Status:
+     FUNCTIONAL ROUTING / INACCURATE STATIC COPY.
+  3. Correct Real Data Source:
+     Actual capabilities of Phase 3/4 integrated models.
+  4. Availability:
+     ALREADY AVAILABLE.
+  5. Required Implementation:
+     Keep existing routing and card layout; update Yield description to
+     "Estimate regional productivity using district & crop ML models" and Price
+     description to "Predict single-date wholesale mandi modal rates (₹/qtl)".
+
+L. SECTION 6: "Popular Crops & Seasonal Information" (Lines 149–169)
+--------------------------------------------------------------------
+  1. Current Displayed Value / Behaviour:
+     3 static cards (Kharif, Rabi, Zaid) listing unapproved crops (Bajra,
+     Groundnut, Mustard, Barley, Chickpea, Watermelon, Cucumber, Muskmelon,
+     Moong Dal).
+  2. Current Status:
+     STATIC / MISALIGNED WITH 9 APPROVED CROPS.
+  3. Correct Real Data Source:
+     Actual crop coverage by season in `datasets/processed/crop_yield_cleaned.parquet`
+     and `datasets/processed/mandi_prices_selected_crops.parquet`:
+       - Kharif: Rice, Maize, Arhar/Tur, Cotton(lint), Soyabean, Onion, Tomato
+       - Rabi: Wheat, Potato, Maize, Onion, Arhar/Tur, Tomato
+       - Zaid / Summer: Maize, Rice, Wheat, Onion, Potato
+  4. Availability:
+     ALREADY AVAILABLE in processed datasets.
+  5. Required Implementation:
+     Update seasonal cards (using real seasonal top crops & record counts from
+     the cached dataset summary) so only the 9 approved crops and real dataset
+     seasons are presented.
+
+--------------------------------------------------------------------------------
+3. CROSS-PAGE & STORAGE AUDIT (PREDICTION ENGINE & p6_history.py)
+--------------------------------------------------------------------------------
+  1. Prediction Engine (services/prediction_engine.py):
+     - Already provides `predict_crop_yield()`, `predict_crop_price()`, and
+       cached `get_price_ui_metadata()` (which loads real monthly price baselines).
+     - Does not currently persist or log completed predictions.
+
+  2. Prediction History Page (pages/p6_history.py):
+     - Currently initializes `st.session_state["ph_history"] = get_prediction_history()`
+       using the 12 fake demo rows from `utils/sample_data.py` (including
+       unapproved crops Chilli, Groundnut, Sugarcane).
+     - When Dashboard integration is implemented in Step 4.2, both Dashboard and
+       Prediction History should read from the same real user-prediction log
+       (initialized empty, appended automatically by `pages/p2_yield.py` and
+       `pages/p3_price.py` upon every successful inference).
+
+  3. Performance & Caching Consideration:
+     - `crop_yield_cleaned.parquet` is 65,866 rows (~0.57s read time).
+     - `mandi_prices_selected_crops.parquet` is 3,157,735 rows (~1.0s column read).
+     - All dashboard summary aggregations MUST be cached via `@st.cache_data` or
+       `@st.cache_resource` (or loaded through a dedicated `services/dashboard_service.py`
+       / pre-aggregated summary) so page transitions remain sub-50ms after warm-up.
+
+--------------------------------------------------------------------------------
+4. RECOMMENDED IMPLEMENTATION PLAN (PHASE 4 STEP 4.2)
+--------------------------------------------------------------------------------
+Step 1: Create Shared Prediction History Logger (`services/history_service.py`)
+  - Manage a unified real prediction history store (session state backed by an
+    optional lightweight local CSV/JSON log under `ml_training/results/` or
+    in-memory session list, starting empty with 0 fake entries).
+  - Record ID, Type (Yield/Price), Crop, Location, Result, Mode (XGBoost /
+    LightGBM / Fallback), Timestamp, Status.
+  - Hook `pages/p2_yield.py` and `pages/p3_price.py` to log each successful
+    prediction automatically.
+
+Step 2: Create Cached Dashboard Data Service (`services/dashboard_service.py`)
+  - Load real KPI aggregates and chart DataFrames via `@st.cache_resource` /
+    `@st.cache_data` directly from:
+      * `datasets/processed/crop_yield_cleaned.parquet`
+      * `datasets/processed/mandi_prices_selected_crops.parquet` (or
+        `get_price_ui_metadata()["monthly_baseline"]`)
+      * `ml_training/results/crop_yield_model_metrics.json`
+      * `ml_training/results/crop_price_model_metrics.json`
+  - Provide clean functions: `get_dashboard_kpis()`, `get_real_production_overview()`,
+    `get_real_yield_comparison()`, `get_real_monthly_price_trends()`, and
+    `get_real_seasonal_summary()`.
+
+Step 3: Integrate `pages/p1_dashboard.py` (Preserving Existing Design)
+  - Keep exact grid layout, CSS classes (`fs-hero-banner`, `fs-activity-item`,
+    `fs-card`, `metric_row`, `action_card_html`), sidebar, and header intact.
+  - Replace all imports from `utils/sample_data.py` with `services/dashboard_service.py`
+    and `services/history_service.py`.
+  - Remove `demo_banner` and replace with accurate live-data status notice.
+  - Ensure empty state for Recent Prediction Activity and Total Predictions = 0
+    when no predictions have been run yet (never showing training row counts or
+    mock records).
+  - Update Quick Action and Seasonal cards to match real 9-crop single-date ML
+    capabilities.
+
+Step 4: Verification
+  - Verify zero remaining calls to `utils.sample_data` in `pages/p1_dashboard.py`.
+  - Verify KPI numbers match exact parquet/JSON figures.
+  - Verify running a Yield or Price prediction increments Total Predictions and
+    immediately updates Recent Prediction Activity on the Dashboard.
+================================================================================

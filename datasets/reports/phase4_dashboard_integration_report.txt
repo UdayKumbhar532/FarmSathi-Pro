@@ -1,0 +1,125 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 STEP 4.3B — DASHBOARD FRONTEND INTEGRATION REPORT
+================================================================================
+Report Date: December 1, 2026
+Target Page: pages/p1_dashboard.py
+Backing Services: services/history_service.py, services/dashboard_service.py,
+                  services/prediction_engine.py
+Artifact Location: datasets/reports/phase4_dashboard_integration_report.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+Phase 4 Step 4.3B integrated pages/p1_dashboard.py directly with the shared
+SQLite user-prediction history service and the cached dashboard aggregation
+service while preserving the complete SaaS layout, metric cards, two-column
+chart grid, activity feed, quick-action cards, seasonal cards, and sidebar
+navigation.
+
+All dependencies on utils/sample_data.py, demo_banner, hardcoded KPIs (836,
+3.42 t/ha, ₹2,450/qtl, 4 ML Models), fabricated Target Yield bars, random
+monthly price generators, and static demo prediction items have been removed.
+
+--------------------------------------------------------------------------------
+2. FILES MODIFIED & CREATED
+--------------------------------------------------------------------------------
+Modified Files:
+  1. pages/p1_dashboard.py
+     - Removed all imports from utils/sample_data.py and demo_banner().
+     - Connected metric_row KPIs to SQLite history & project configuration:
+         * Total Predictions -> get_prediction_activity_summary()['total']
+         * Yield Predictions -> get_prediction_activity_summary()['yield']
+         * Price Predictions -> get_prediction_activity_summary()['price']
+         * Supported Crops   -> get_supported_crops()['yield_crops_count'] (9)
+     - Connected Chart 1 (Crop Yield Statistics) to crop_yield_cleaned.parquet
+       via get_crop_yield_statistics() comparing genuine Mean vs Median yield
+       across the 9 approved crops (removed fabricated Target bars).
+     - Connected Chart 2 (Crop-wise Market Summaries) to
+       mandi_prices_selected_crops.parquet via get_mandi_price_summaries()
+       comparing Mean vs Median Modal Price across the 9 approved commodities.
+     - Connected Chart 3 (Market Price Trends) to real monthly percentiles
+       (25th / Median / 75th) for the 9 approved commodities.
+     - Connected Recent Prediction Activity (fs-activity-item cards) to
+       get_recent_prediction_activities(limit=5) with a clean empty state when
+       zero user predictions exist.
+     - Added Prediction Activity Over Time chart aggregated directly from
+       SQLite get_all_predictions() grouped by submission date & type.
+     - Updated Seasonal Information cards (Kharif, Rabi, Summer) using genuine
+       seasonal crop counts from crop_yield_cleaned.parquet.
+     - Added independent try/except error boundaries so missing datasets or
+       corrupted SQLite files render clear st.error alerts without crashing.
+
+Created Test Suite:
+  2. scripts/test_p1_dashboard_integration.py
+     - Automated Streamlit AppTest verification covering all 10 integration
+       scenarios.
+
+Unchanged Core Files Confirmed:
+  - pages/p4_market.py, pages/p5_analytics.py, pages/p7_reports.py,
+    pages/p8_about.py, ml_training/saved_models/*.joblib,
+    datasets/processed/*.parquet, ml_training/results/*.json.
+
+--------------------------------------------------------------------------------
+3. CONNECTED DATA SOURCES
+--------------------------------------------------------------------------------
+  1. SQLite User Prediction History (data/prediction_history.db):
+     - Powers Total Predictions, Yield Predictions, Price Predictions, Recent
+       Prediction Activity (fs-activity-item), and Prediction Activity Over Time.
+     - Never conflated with dataset/training row counts.
+  2. Processed Crop Yield Dataset (datasets/processed/crop_yield_cleaned.parquet):
+     - Powers Crop Yield Statistics (Mean & Median MT/ha across 9 crops,
+       65,636 positive records, 1997–2014) and Seasonal Information cards.
+  3. Processed Mandi Price Dataset (datasets/processed/mandi_prices_selected_crops.parquet):
+     - Powers Crop-wise Market Summaries (Mean & Median Modal Price, 3,157,735
+       records, 2015–2026) and Historical Monthly Price Trends (25th / 50th / 75th).
+  4. Project Configuration & Phase 3 Metrics:
+     - ml_training/features/crop_yield_feature_pipeline.json (9 approved crops).
+     - ml_training/results/crop_yield_model_metrics.json & crop_price_model_metrics.json.
+
+--------------------------------------------------------------------------------
+4. TEST RESULTS (scripts/test_p1_dashboard_integration.py)
+--------------------------------------------------------------------------------
+Suite Result: 9/9 PASSED (Covering all 10 scenarios), 0 FAILED
+
+  [PASS] 0. Static audit: zero sample_data or mock metrics remain
+            Verified 0 occurrences of sample_data, demo_banner, "836",
+            "3.42 t/ha", "₹2,450/qtl", and "4 ML Models".
+  [PASS] 1. Dashboard with empty history
+            KPIs = ['0', '0', '0', '9 Crops']; clean empty state displayed for
+            Recent Activity and Activity Over Time.
+  [PASS] 2. Dashboard with yield records
+            Inserted Yield record (Rice, Warangal, 3.10 MT/ha); KPIs updated to
+            ['1', '1', '0', '9 Crops'] and Rice activity card rendered.
+  [PASS] 3-5. Price records, KPI calculations & Recent Activity
+            Inserted Price record (Onion, Lasalgaon, ₹1,667.67/qtl); KPIs
+            updated to ['2', '1', '1', '9 Crops'] and Onion activity card
+            rendered with location and unit.
+  [PASS] 6. Genuine chart datasets & 9-crop monthly trend options
+            Verified 9 crops across yield statistics, mandi summaries, and
+            price trend dropdown (zero Chilli/Groundnut/Banana entries).
+  [PASS] 7. Dashboard refreshes immediately after new live prediction
+            Ran live XGBoost Wheat prediction via pages/p2_yield.py and verified
+            Dashboard KPIs updated immediately to ['3', '2', '1', '9 Crops']
+            with Wheat appearing in Recent Activity.
+  [PASS] 8. Missing dataset renders safe st.error without crashing
+            Missing yield & price parquets displayed explicit st.error notices
+            while preserving remaining dashboard sections.
+  [PASS] 9. Corrupted SQLite DB renders safe st.error while keeping layout intact
+            Corrupt DB triggered clean Database Error st.error banner while
+            dataset visualizations remained functional.
+  [PASS] 10. Full Streamlit navigation (Quick Actions + all 8 sidebar routes)
+            Quick Action routing (`qa_Crop_Yield_Prediction`) and all 8 sidebar
+            routes loaded cleanly with zero exceptions.
+
+--------------------------------------------------------------------------------
+5. UNRESOLVED LIMITATIONS
+--------------------------------------------------------------------------------
+  1. Remaining Unintegrated Pages:
+     Per Phase 4 scoping, pages/p4_market.py (Market Insights),
+     pages/p5_analytics.py (Model Analytics), and pages/p7_reports.py (Reports)
+     remain on Phase 1 sample helpers until their dedicated integration steps.
+  2. Live Server Process Management:
+     The background Streamlit server runs independently (`streamlit run app.py`)
+     and shares the same SQLite database (`data/prediction_history.db`),
+     reflecting live user predictions upon dashboard refresh or page transition.
+================================================================================

@@ -1,0 +1,178 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 STEP 2 — INFERENCE SERVICE REPORT
+================================================================================
+Report Date: November 30, 2026
+Component: services/prediction_engine.py
+Status: VERIFIED & CERTIFIED (19 / 19 Tests Passed)
+Artifact Location: datasets/reports/phase4_inference_service_report.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY & OBJECTIVES
+--------------------------------------------------------------------------------
+Phase 4 Step 2 implements the production Machine Learning Inference Service
+(services/prediction_engine.py) for FarmSathi Pro, establishing a high-performance,
+decoupled backend bridge between the Phase 1 Streamlit user interface and the
+Phase 3 verified ML models:
+  1. Crop Yield Model: XGBoost Regressor (ml_training/saved_models/yield_xgboost_regressor.joblib)
+  2. Crop Price Model: LightGBM Regressor (ml_training/saved_models/price_lightgbm_regressor.joblib)
+
+All core requirements, safety guardrails, and architectural contracts established
+during Phase 3 audits were strictly implemented and independently tested.
+
+No models were retrained, no trained model artifacts were altered, and no synthetic
+predictions were introduced.
+
+--------------------------------------------------------------------------------
+2. INFERENCE SERVICE ARCHITECTURE & CORE COMPONENTS
+--------------------------------------------------------------------------------
+The inference service is implemented in services/prediction_engine.py:
+
+  A. Model Loading & Caching (@st.cache_resource):
+     - Uses Streamlit's @st.cache_resource decorator (with a fallback to functools.lru_cache
+       for non-Streamlit execution environments).
+     - Both XGBoost (1.2 MB) and LightGBM (1.5 MB) models are loaded once into RAM,
+       achieving sub-millisecond inference latency without repetitive disk I/O.
+     - Artifact existence validation (validate_artifacts_exist()) verifies that all
+       weights and metadata files exist before execution.
+
+  B. Exact Feature Schema & Parity Enforcement:
+     - Yield Feature Vector (9 features, exact order):
+       ['State_Code', 'District_Code', 'Season_Code', 'Crop_Code', 'Crop_Group_Code',
+        'Is_Vegetable_Group', 'Crop_Year', 'Trend_Index', 'Area_Hectares_Log']
+     - Price Feature Vector (24 features, exact order):
+       ['State_Code', 'District_Code', 'Market_Code', 'Commodity_Code', 'Variety_Code',
+        'Grade_Code', 'Season_Code', 'Year', 'Month', 'Day', 'DayOfWeek', 'DayOfYear',
+        'Month_Sin', 'Month_Cos', 'DayOfYear_Sin', 'DayOfYear_Cos', 'Lag_1_Price',
+        'Days_Since_Last_Arrival', 'Rolling_7D_Price', 'Rolling_14D_Price',
+        'Rolling_30D_Price', 'Price_Ratio_30D', 'Has_Lag_1', 'Has_Rolling_14D']
+     - Schema parity verified against model.feature_names_in_ with 100% exact match.
+
+  C. Supporting Metadata Artifacts:
+     - ml_training/saved_models/yield_categorical_encoders.json (Category dictionaries)
+     - ml_training/saved_models/price_categorical_encoders.json (Category dictionaries + normalized markets)
+     - ml_training/saved_models/yield_district_area_baseline.parquet (6,900 district acreage medians)
+     - ml_training/saved_models/price_district_season_fallback.parquet (8,732 price medians)
+
+--------------------------------------------------------------------------------
+3. CROP YIELD INFERENCE & AGRONOMIC FARM-AREA SEPARATION
+--------------------------------------------------------------------------------
+A fundamental methodological issue addressed in this engine is the distinction
+between Macro District Acreage vs Smallholder Farm Size:
+
+Problem Definition:
+  In the official Ministry of Agriculture dataset, the feature Area_Hectares represents
+  aggregate district-level crop cultivation acreage (e.g. 132,447 ha for Warangal Rice).
+  The feature Area_Hectares_Log = log(1 + Area_Hectares) captures regional production
+  concentration and economies of scale.
+  If a farmer's individual plot size (e.g. 2.5 ha or 3.5 ha) was directly passed into
+  Area_Hectares_Log, the model would evaluate the district as having only 2.5 ha
+  of total acreage—an extreme outlier in the 0.01st percentile—distorting the yield estimate.
+
+Justified Solution Implemented in prediction_engine.py:
+  1. The user specifies their individual landholding (user_farm_area_ha, e.g. 3.5 ha).
+  2. The engine looks up the historical median district acreage for that
+     (State, District, Crop, Season) from the precomputed training baseline table
+     (yield_district_area_baseline.parquet), resolving e.g. 132,447 ha.
+  3. The model evaluates regional productivity:
+     predicted_yield_mt_ha = XGBoost.predict([..., Area_Hectares_Log = log(1 + 132447)])
+  4. The user's individual farm area is applied strictly as the agronomic multiplier:
+     total_farm_production_mt = round(predicted_yield_mt_ha * user_farm_area_ha, 2)
+  5. The response dictionary explicitly logs:
+     - user_farm_area_ha: 3.5 ha
+     - district_acreage_used_ha: 132,447.0 ha
+     - mapping_source: "DISTRICT_HISTORICAL_TRAINING_MEDIAN"
+     - explanation: "District macro-acreage was used to infer regional technology scale.
+                    User farm area was applied strictly to calculate farm gross harvest."
+
+Physical Constraints Enforced:
+  - Yield predictions are bounded at max(0.0, raw_pred) to prevent negative yield.
+  - Confidence interval is calculated as ±1 RMSE (±2.7472 MT/ha from test evaluation).
+
+--------------------------------------------------------------------------------
+4. CROP PRICE INFERENCE & APMC / MISSING VALUE PROCESSING
+--------------------------------------------------------------------------------
+
+A. APMC Market-Name Normalization:
+   - Strips trailing 'APMC' (case-insensitive) and collapses whitespace via:
+     re.sub(r'\s+APMC\b', '', market.strip(), flags=re.IGNORECASE).strip()
+   - Normalized name is matched against the precomputed Market_Normalized vocabulary.
+   - Example verified: "Lasalgaon APMC" normalizes to "Lasalgaon", successfully
+     resolving Market_Code = 1714 (is_known_market: True) instead of falling back to -1.
+   - Unseen markets (e.g. newly created centers) safely receive Market_Code = -1
+     and generalize cleanly via district, state, and commodity features.
+
+B. Native Missing-Value Handling for LightGBM:
+   - LightGBM was trained with native np.nan missing values and learns dedicated
+     default split branches. (Readiness check proved median imputation degrades MAE
+     from Rs. 229.51 to Rs. 343.47).
+   - In prediction_engine.py, when historical lag features are missing, they are passed
+     as native np.nan (with Has_Lag_1 = False, Has_Rolling_14D = False).
+   - The engine never runs LightGBM through the Scikit-learn imputer.
+
+C. Dual-Path Historical Price Handling:
+   - Path 1 (User Benchmark Provided): If user provides recent_modal_price > 0,
+     lag and rolling features are anchored to this benchmark (Has_Lag_1 = True).
+   - Path 2 (Cold-Start / Missing Quote): When recent_modal_price is omitted, the engine:
+     1. Passes native np.nan to LightGBM for pure model inference.
+     2. Queries the 8,732-entry District-Season-Commodity training median fallback table
+        to return fallback_median_price_rs_qtl and fallback_training_observations.
+     3. Provides both values to the caller, ensuring zero future leakage.
+
+--------------------------------------------------------------------------------
+5. MULTI-DAY FORECASTING LIMITATION & AUTOREGRESSIVE SCOPE
+--------------------------------------------------------------------------------
+Technical Limitation Formally Documented (No Fabricated Prices):
+  - The trained LightGBM model is a single-step point regression model:
+    y_t = f(features_at_t).
+  - The dataset does not contain multi-horizon direct forecasting labels (e.g. t+7, t+14).
+  - An autoregressive multi-day roll requires assuming that predictions at t become
+    exogenous inputs at t+1. Doing so across 7 or 14 days without propagating
+    variance compounds forecast error.
+  - Therefore, prediction_engine.py outputs a rigorous single-point estimate for the
+    target arrival_date, along with an expected trading spread (±10% market bandwidth:
+    min_expected_price, modal_price, max_expected_price).
+  - Any future multi-day projection in the UI must be clearly labeled as an
+    indicative seasonal trajectory conditioned on the base modal forecast, not a
+    guaranteed future price.
+
+--------------------------------------------------------------------------------
+6. TEST VERIFICATION MATRIX (scripts/test_prediction_engine.py)
+--------------------------------------------------------------------------------
+All 19 test cases in the independent verification script passed cleanly:
+
++----+---------------------------------------------------------------+--------+
+| #  | Test Description                                              | Status |
++----+---------------------------------------------------------------+--------+
+| 1  | All required Phase 3 model artifacts and tables exist on disk  | PASS   |
+| 2  | Yield model loads successfully as XGBRegressor               | PASS   |
+| 3  | Price model loads successfully as LGBMRegressor              | PASS   |
+| 4  | Yield feature schema & order match XGBoost training exactly   | PASS   |
+| 5  | Price feature schema & order match LightGBM training exactly  | PASS   |
+| 6  | Crop Yield prediction produces positive yield in MT/ha        | PASS   |
+| 7  | Total production correctly multiplies yield by user farm area | PASS   |
+| 8  | District macro-acreage is separated from farmer plot size     | PASS   |
+| 9  | Zero or negative farm area raises descriptive ValueError      | PASS   |
+| 10 | Unsupported crop (e.g. Banana) raises descriptive ValueError  | PASS   |
+| 11 | normalize_apmc_name strips case-insensitive APMC & whitespace  | PASS   |
+| 12 | Predict price with 'Lasalgaon APMC' resolves via normalization| PASS   |
+| 13 | Price prediction with user benchmark sets has_lag_1=True       | PASS   |
+| 14 | Cold-start correctly passes native NaN to LightGBM            | PASS   |
+| 15 | Cold-start successfully queries training fallback table       | PASS   |
+| 16 | LightGBM predicts price on cold-start with native NaNs         | PASS   |
+| 17 | Unknown market is safely assigned Market_Code = -1            | PASS   |
+| 18 | LightGBM generalizes safely on unknown market                 | PASS   |
+| 19 | Unsupported commodity raises descriptive ValueError           | PASS   |
++----+---------------------------------------------------------------+--------+
+Summary: 19 Passed, 0 Failed, 0 Skipped.
+
+--------------------------------------------------------------------------------
+7. CONCLUSION & READINESS FOR PHASE 4 STEP 3
+--------------------------------------------------------------------------------
+The backend inference engine is fully operational, leakage-free, and tested.
+
+Next Step (Phase 4 Step 3):
+  Wire services/prediction_engine.py into the Streamlit user interface:
+  - Connect pages/p2_yield.py to predict_crop_yield().
+  - Connect pages/p3_price.py to predict_crop_price().
+  - Connect pages/p5_analytics.py to verified Phase 3 model evaluation metrics.
+================================================================================

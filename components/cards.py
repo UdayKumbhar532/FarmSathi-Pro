@@ -3,6 +3,7 @@ FarmSathi Pro – Reusable Card Components
 SaaS Stat Cards, Result Display Cards, Action Cards & Algorithm Performance Cards
 """
 from __future__ import annotations
+import html
 import streamlit as st
 
 
@@ -15,13 +16,18 @@ def stat_card(
 ) -> None:
     """Render a modern SaaS stat card."""
     delta_class = "up" if ("+" in delta or "▲" in delta or "Demo" not in delta) else "neutral"
-    delta_html = f'<div class="fs-stat-delta {delta_class}">{delta}</div>' if delta else ""
+    safe_delta = html.escape(str(delta), quote=True)
+    delta_html = f'<div class="fs-stat-delta {delta_class}">{safe_delta}</div>' if delta else ""
+    safe_icon = html.escape(str(icon), quote=True)
+    safe_label = html.escape(str(label), quote=True)
+    safe_value = html.escape(str(value), quote=True)
+    safe_color = html.escape(str(icon_color), quote=True)
     st.markdown(
         f"""<div class="fs-stat-card">
-        <div class="fs-stat-icon {icon_color}">{icon}</div>
+        <div class="fs-stat-icon {safe_color}">{safe_icon}</div>
         <div style="flex: 1; min-width: 0;">
-          <div class="fs-stat-label">{label}</div>
-          <div class="fs-stat-value">{value}</div>
+          <div class="fs-stat-label">{safe_label}</div>
+          <div class="fs-stat-value">{safe_value}</div>
           {delta_html}
         </div>
         </div>""",
@@ -52,19 +58,22 @@ def result_card(title: str, value: str, unit: str = "", details: dict | None = N
         rows = "".join(
             f'<div style="display:flex;justify-content:space-between;align-items:center;padding:0.45rem 0;'
             f'border-bottom:1px solid #E5E7EB;">'
-            f'<span style="color:#64748B;font-size:0.86rem;font-weight:500;">{k}</span>'
-            f'<span style="font-weight:700;font-size:0.88rem;color:#172B22;">{v}</span>'
+            f'<span style="color:#64748B;font-size:0.86rem;font-weight:500;">{html.escape(str(k), quote=True)}</span>'
+            f'<span style="font-weight:700;font-size:0.88rem;color:#172B22;">{html.escape(str(v), quote=True)}</span>'
             f'</div>'
             for k, v in details.items()
         )
         detail_html = f'<div style="margin-top:1.2rem;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;padding:0.75rem 1rem;">{rows}</div>'
 
+    safe_title = html.escape(str(title), quote=True)
+    safe_value = html.escape(str(value), quote=True)
+    safe_unit = html.escape(str(unit), quote=True)
     st.markdown(
         f"""<div class="fs-result-card">
-        <div class="fs-result-title">{title}</div>
+        <div class="fs-result-title">{safe_title}</div>
         <div style="display:flex;align-items:baseline;">
-          <span class="fs-result-value">{value}</span>
-          <span class="fs-result-unit">{unit}</span>
+          <span class="fs-result-value">{safe_value}</span>
+          <span class="fs-result-unit">{safe_unit}</span>
         </div>
         {detail_html}
         </div>""",
@@ -75,9 +84,9 @@ def result_card(title: str, value: str, unit: str = "", details: dict | None = N
 def action_card_html(icon: str, title: str, desc: str) -> str:
     """Return HTML for a quick-action card."""
     return f"""<div class="fs-action-card">
-    <div class="fs-action-icon">{icon}</div>
-    <div class="fs-action-title">{title}</div>
-    <div class="fs-action-desc">{desc}</div>
+    <div class="fs-action-icon">{html.escape(str(icon), quote=True)}</div>
+    <div class="fs-action-title">{html.escape(str(title), quote=True)}</div>
+    <div class="fs-action-desc">{html.escape(str(desc), quote=True)}</div>
     </div>"""
 
 
@@ -88,20 +97,20 @@ def algo_card(name: str, mae: float, rmse: float, r2: float, is_best: bool = Fal
     st.markdown(
         f"""<div style="background:#FFFFFF;border-radius:12px;padding:1.25rem;{border_style}margin-bottom:0.75rem;">
         <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:0.98rem;font-weight:700;color:#172B22;margin-bottom:0.85rem;display:flex;align-items:center;justify-content:space-between;">
-          <span>{name}</span>
+          <span>{html.escape(str(name), quote=True)}</span>
           {best_badge}
         </div>
         <div style="display:flex;justify-content:space-between;padding:0.25rem 0;font-size:0.84rem;">
           <span style="color:#64748B;">MAE</span>
-          <span style="font-weight:700;color:#172B22;">{mae}</span>
+          <span style="font-weight:700;color:#172B22;">{html.escape(str(mae), quote=True)}</span>
         </div>
         <div style="display:flex;justify-content:space-between;padding:0.25rem 0;font-size:0.84rem;">
           <span style="color:#64748B;">RMSE</span>
-          <span style="font-weight:700;color:#172B22;">{rmse}</span>
+          <span style="font-weight:700;color:#172B22;">{html.escape(str(rmse), quote=True)}</span>
         </div>
         <div style="display:flex;justify-content:space-between;padding:0.25rem 0;font-size:0.84rem;">
           <span style="color:#64748B;">R² Score</span>
-          <span style="font-weight:700;color:#166534;">{r2}</span>
+          <span style="font-weight:700;color:#166534;">{html.escape(str(r2), quote=True)}</span>
         </div>
         </div>""",
         unsafe_allow_html=True,

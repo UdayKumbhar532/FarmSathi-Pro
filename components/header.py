@@ -8,7 +8,7 @@ import streamlit as st
 PAGE_META: dict[str, dict] = {
     "Dashboard":             {"icon": "📊", "title": "Agricultural Intelligence Dashboard", "breadcrumb": "Dashboard", "desc": "Live overview of crop production, yield analytics and market trends"},
     "Crop_Yield_Prediction": {"icon": "🌾", "title": "Crop Yield Prediction",              "breadcrumb": "Yield Estimation", "desc": "Estimate expected crop production per hectare using agricultural inputs"},
-    "Crop_Price_Prediction": {"icon": "💰", "title": "Crop Market Price Prediction",       "breadcrumb": "Price Forecasting", "desc": "Forecast mandi selling prices and evaluate 7-day price trajectories"},
+    "Crop_Price_Prediction": {"icon": "💰", "title": "Crop Market Price Prediction",       "breadcrumb": "Price Forecasting", "desc": "Predict single-date wholesale mandi modal selling prices with APMC normalization"},
     "Market_Insights":       {"icon": "📈", "title": "Agricultural Market Insights",       "breadcrumb": "Market Trends", "desc": "Explore wholesale market prices, modal rates and seasonal variations"},
     "Model_Analytics":       {"icon": "🤖", "title": "Machine Learning Model Analytics",   "breadcrumb": "Model Analytics", "desc": "Evaluate algorithm accuracy, compare regression models and view metrics"},
     "Prediction_History":    {"icon": "📋", "title": "Prediction History",                 "breadcrumb": "Records & Logs", "desc": "Review, filter and download previously computed yield and price estimates"},
@@ -94,7 +94,7 @@ def render_header() -> None:
                 f"{icon} {short_label}",
                 key=f"top_menubar_{key}",
                 type="primary" if is_active else "secondary",
-                use_container_width=True,
+                width="stretch",
             ):
                 if not is_active:
                     st.session_state["current_page"] = key

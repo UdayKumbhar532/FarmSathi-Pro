@@ -1,0 +1,141 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 STEP 4.3E — MARKET INSIGHTS INTEGRATION REPORT
+================================================================================
+Report Date: December 1, 2026
+Target Files: services/market_service.py, services/__init__.py, pages/p4_market.py
+Artifact Location: datasets/reports/phase4_market_insights_integration_report.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+Phase 4 Step 4.3E implemented the dedicated Market Insights data service
+(services/market_service.py) backed by the processed Agmarknet historical
+mandi price dataset (datasets/processed/mandi_prices_selected_crops.parquet) and
+integrated it into pages/p4_market.py.
+
+All demonstration helpers, hardcoded KPI values, synthetic arrival figures, and
+dependencies on utils/sample_data.py and demo_banner were completely removed.
+All prices are explicitly presented as historical observed mandi prices in
+Rs./quintal (distinct from ML model price predictions).
+
+No trained models, inference engine logic, SQLite history, Dashboard, Yield,
+Price, Model Analytics, History, or Reports pages were modified.
+
+--------------------------------------------------------------------------------
+2. FILES CREATED & MODIFIED
+--------------------------------------------------------------------------------
+Created Files:
+  1. services/market_service.py
+     - Defines MarketDataError for missing, empty, or corrupted Parquet inputs.
+     - Implements load_market_dataset() loading only the necessary columns from
+       datasets/processed/mandi_prices_selected_crops.parquet (3,157,735 rows),
+       caching both the raw projection and derived columns (Market_Norm and
+       Season) via in-memory module cache and invalidation hook
+       invalidate_market_cache().
+     - Normalizes APMC market names using existing market normalization logic so
+       mandi variants (e.g., "Lasalgaon APMC" -> "Lasalgaon") map consistently.
+     - Computes Season from Arrival_Date.
+     - Exposes get_market_filter_metadata() (9 approved crops, 33 states, exact
+       observed date range 2015-01-01 to 2026-04-20) and query_market_insights().
+
+  2. scripts/test_p4_market_integration.py
+     - Automated verification suite testing static mock removal, dataset caching
+       and invalidation, metadata accuracy, cascading "All" filter behavior,
+       APMC normalization, exact Parquet KPI parity, no-gap-zero-fill chart
+       series, partial 2026 coverage, empty-filter handling, missing/corrupted
+       Parquet error handling via st.error, and full 8-route app navigation.
+
+Modified Files:
+  3. services/__init__.py
+     - Exported MarketDataError, load_market_dataset, invalidate_market_cache,
+       get_market_filter_metadata, and query_market_insights.
+
+  4. pages/p4_market.py
+     - Removed all imports from utils/sample_data.py and demo_banner().
+     - Added cached Market Insights filter expander with Observed Year Scope
+       presets (including All Observed Years and partial 2026), custom From/To
+       date inputs, and cascading State -> District -> Mandi dropdowns with
+       "All States", "All Districts", and "All Mandis" options, plus Crop scope.
+     - Connected 4 KPI cards (Average Modal Price, Minimum Modal Price, Maximum
+       Modal Price in Rs./quintal, and Distinct Active Markets + observation count).
+     - Connected 5 analytical tabs using Plotly charts and verified tables:
+       * Price Trends over observed dates/periods (no zero-filled gap years)
+       * Crop Price Comparison across filtered historical records
+       * State Market Comparison (mean/min/max modal price & distinct mandis)
+       * Seasonal Patterns & Historical Observation Frequency (no fake arrivals)
+       * Filtered Historical Market Records explorer
+     - Preserved UI layout, navigation, and educational info panel, while
+       displaying explicit warning/error states for empty filter results and
+       missing/corrupted datasets.
+
+--------------------------------------------------------------------------------
+3. CACHING, PERFORMANCE & DATA CALCULATIONS
+--------------------------------------------------------------------------------
+1. Column Pruning & Precomputed Columns:
+   - Only required Parquet columns are loaded for Market Insights queries.
+   - Normalized market names (Market_Norm) and Season are computed once upon
+     load rather than recalculated on every filter change.
+   - Benchmark (Test 1): cold load of 3,157,735 rows completed in 4.24s;
+     subsequent cached retrieval completed in 0.00017s.
+   - invalidate_market_cache() clears the cached dataset cleanly so fresh reads
+     or test overrides take effect immediately.
+
+2. Genuine Aggregations (Filtered Historical Records):
+   - Average Modal Price (Rs./quintal)
+   - Minimum Modal Price (Rs./quintal)
+   - Maximum Modal Price (Rs./quintal)
+   - Distinct Markets Count (using normalized APMC names within state/district)
+     tracked separately from raw price observation record count
+   - Crop-wise and State-wise market summaries and seasonal breakdowns computed
+     strictly from filtered non-null historical records.
+
+--------------------------------------------------------------------------------
+4. KNOWN DATASET LIMITATIONS & ACCURACY SAFEGUARDS
+--------------------------------------------------------------------------------
+1. Non-Contiguous Historical Years:
+   - datasets/processed/mandi_prices_selected_crops.parquet contains 3,157,735
+     rows across 2015 (1,082,282), 2020 (862,333), 2025 (1,110,152), and partial
+     2026 (102,968 from 2026-01-01 to 2026-04-20). Gap years (2016-2019 and
+     2021-2024) are not interpolated or zero-filled.
+2. Partial 2026 Coverage & Commodity Scope:
+   - 2026 data only covers 2026-01-01 through 2026-04-20 (Q1 and partial Q2).
+   - Across the full 2015-2026 dataset, all 9 approved commodities are present.
+   - In 2026 specifically, 8 of the 9 approved commodities have records
+     (Paddy (Dhan)(Common) / Rice has 0 records in 2026 and appears in 2015,
+     2020, and 2025). The UI and empty-filter handling surface this cleanly.
+3. No Arrival Tonnage / Volume Column:
+   - The processed Agmarknet Parquet datasets do not include arrival quantities
+     (Quintals or Tonnes). No arrival volumes are fabricated; reporting charts
+     strictly reflect price observation counts and distinct reporting markets.
+4. Historical Observations vs. Model Predictions:
+   - All metrics and charts represent historical Agmarknet mandi observations
+     in Rs./quintal rather than ML forecast outputs.
+
+--------------------------------------------------------------------------------
+5. AUTOMATED VERIFICATION RESULTS
+--------------------------------------------------------------------------------
+Executed: python scripts/test_p4_market_integration.py
+Result: 9/9 PASSED, 0 FAILED
+
+  [PASS] 0. Static audit: zero sample_data, fake arrivals, or demo helpers remain
+            (forbidden=[])
+  [PASS] 1. Dataset loading, precomputed columns, caching & cache invalidation
+            (rows=3157735, cold=4.24s, cached=0.00017s)
+  [PASS] 2. Filter metadata accuracy (9 crops, 33 states, exact date bounds)
+            (crops=9, states=33, range=2015-01-01..2026-04-20)
+  [PASS] 3,5,9. Cascading filter, APMC normalization & exact KPI parity vs Parquet
+            (Lasalgaon Onion records=876==876, avg=Rs.1940.81, distinct_mkts=1)
+  [PASS] 4. Cascading 'All' options parity (2026 Wheat & All-Years Rice across All States)
+            (wheat_2026=20821==20821, mkts=1132; rice_all=399674==399674)
+  [PASS] 6. Chart data accuracy (no gap zero-fill, partial 2026 quarters, 8 in 2026 / 9 all-years)
+            (gap_years=False, q2026=['Q1', 'Q2'], crops_2026=8, crops_all=9)
+  [PASS] 7. Empty-filter results handled cleanly in service & UI
+            (gap_has_data=False, ui_warn=True)
+  [PASS] 8. Missing & corrupted Parquet handled safely with st.error
+            (missing=True, corrupt=True)
+  [PASS] 10. Full application navigation across all 8 sidebar routes
+            (routes_verified=8)
+
+================================================================================
+END OF REPORT
+================================================================================

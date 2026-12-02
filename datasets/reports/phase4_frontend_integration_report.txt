@@ -1,0 +1,232 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 STEP 3 — FRONTEND INTEGRATION REPORT
+================================================================================
+Report Date: December 1, 2026
+Scope: Integration of Trained ML Inference Service into Streamlit Frontend
+Artifact Location: datasets/reports/phase4_frontend_integration_report.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+Phase 4 Step 3 connected the production Machine Learning inference service
+(services/prediction_engine.py) directly into FarmSathi Pro's Crop Yield and Crop
+Price Streamlit pages while preserving the existing SaaS layout, navigation,
+sidebar, header, and CSS styling.
+
+All mock prediction lookups, hardcoded percentage adjustments, synthetic
+7-day price curves, and random monthly trend generators were removed from both
+prediction pages. All predictions now originate strictly from the trained
+XGBoost (yield_xgboost_regressor.joblib) and LightGBM
+(price_lightgbm_regressor.joblib) models or documented training-derived fallback
+logic.
+
+No models were retrained, no model artifacts were modified, and no training
+datasets or Phase 3 evaluation metrics were altered.
+
+--------------------------------------------------------------------------------
+2. FILES MODIFIED & CREATED
+--------------------------------------------------------------------------------
+Modified Frontend Pages:
+  1. pages/p2_yield.py
+     - Connected to predict_crop_yield() and get_yield_ui_metadata().
+     - Replaced static SAMPLE_YIELD_RESULTS and get_yield_comparison() demo data
+       with live XGBoost inference across all 9 approved crops.
+  2. pages/p3_price.py
+     - Connected to predict_crop_price() and get_price_ui_metadata().
+     - Replaced hardcoded +4.8% price rule, SAMPLE_PRICE_RESULTS,
+       get_price_forecast() sine/random trajectory, and get_monthly_price_data()
+       with live LightGBM single-date inference and real Agmarknet historical
+       monthly percentile context.
+
+Refined Backend Service & Package Exports:
+  3. services/prediction_engine.py
+     - Fixed Cotton(lint) crop-group mapping to 'Fiber Crops' matching
+       yield_categorical_encoders.json (resolving previous -1 fallback).
+     - Added case-insensitive encoder lookup (_lookup_code, _lookup_crop_name,
+       _lookup_commodity_name) so UI title-cased districts (e.g. 'Warangal')
+       resolve to uppercase training encoder entries ('WARANGAL').
+     - Eliminated rolling feature fabrication when only Lag-1 price is provided:
+       Rolling_7D_Price, Rolling_14D_Price, Rolling_30D_Price, and Price_Ratio_30D
+       now remain native np.nan unless explicit historical rolling averages are
+       supplied.
+     - Added strict input validation for empty strings, negative prices,
+       invalid dates, and invalid crop years.
+     - Added @st.cache_resource metadata providers get_yield_ui_metadata() and
+       get_price_ui_metadata() reading read-only dropdown hierarchies and
+       historical monthly percentiles directly from saved artifacts.
+  4. services/__init__.py
+     - Exported get_yield_ui_metadata and get_price_ui_metadata.
+
+Added Integration Test Suite:
+  5. scripts/test_phase4_integration.py
+     - Automated backend edge-case + Streamlit AppTest UI test suite.
+
+Unchanged Core Components Confirmed:
+  - app.py, components/sidebar.py, components/header.py, components/cards.py,
+    assets/styles/*, pages/p1_dashboard.py, p4_market.py, p5_analytics.py,
+    p6_history.py, p7_reports.py, p8_about.py, ml_training/saved_models/*.joblib.
+
+--------------------------------------------------------------------------------
+3. INFERENCE FUNCTIONS CONNECTED & MOCK CALCULATIONS REMOVED
+--------------------------------------------------------------------------------
+Crop Yield Page (pages/p2_yield.py):
+  - Removed:
+    * SAMPLE_YIELD_RESULTS static dictionary lookup.
+    * get_yield_comparison() hardcoded mock DataFrame.
+    * Phase 1 Demonstration Mode warning banner.
+  - Connected:
+    * get_yield_ui_metadata() for 9 approved crops, 33 states, 629 districts,
+      and 6 cropping seasons (with 'Other (Custom Input)' support).
+    * predict_crop_yield() returning predicted yield in MT/hectare and
+      estimated gross production in MT (= Predicted Yield * Farmer Area).
+  - Acreage Separation Enforced:
+    * Farmer's cultivated land area (user_farm_area_ha) is NEVER passed as
+      district-level Area_Hectares. District historical acreage is resolved from
+      yield_district_area_baseline.parquet (e.g. 132,447 ha for Warangal Rice)
+      and transparently displayed in the result card and formula panel.
+
+Crop Price Page (pages/p3_price.py):
+  - Removed:
+    * SAMPLE_PRICE_RESULTS static lookup.
+    * Hardcoded delta_pct = 4.8% multiplier.
+    * get_price_forecast() synthetic 7-day curve.
+    * get_monthly_price_data() synthetic random monthly price generator.
+    * Misleading 'Forecast Horizon: 7 Days / 14 Days / 30 Days' dropdown.
+  - Connected:
+    * get_price_ui_metadata() providing 9 approved commodities, 32 states,
+      dynamic District -> APMC Market lists, Commodity -> Varieties, Grades, and
+      real training monthly quantiles (25th/50th/75th pct).
+    * predict_crop_price() returning single-date Modal Price (Rs./quintal) for
+      the chosen arrival date with APMC normalization and fallback disclosure.
+  - Missing Lag & Fallback Transparency:
+    * Users toggle whether a recent observed Lag-1 mandi price is available.
+    * When unavailable, LightGBM runs with native np.nan lag features and
+      surfaces the 8,732-entry District-Season-Commodity training fallback median
+      with historical observation counts, explaining when fallback context is active.
+
+--------------------------------------------------------------------------------
+4. VERIFICATION & TEST RESULTS
+--------------------------------------------------------------------------------
+Suite A: Backend & UI Integration Tests (scripts/test_phase4_integration.py)
+  Result: 21 PASSED, 0 FAILED
+
+  1.  Valid Yield: Rice, Telangana, Warangal (case-safe + macro area)    [PASS]
+      -> Yield=3.0966 MT/ha, Prod=13.93 MT (4.5 ha), DistArea=132,447.0 ha
+  2.  Valid Yield: Cotton(lint) Fiber Crops encoding                     [PASS]
+      -> Crop_Group_Code=1, Yield=0.3668 MT/ha
+  3.  Unknown State & District safe fallback (-1 + national crop area)   [PASS]
+      -> Fallback=NATIONAL_CROP_MEDIAN_DISTRICT_ACREAGE_FALLBACK
+  4.  Unknown Crop ('Avocado') raises ValueError                         [PASS]
+  5.  Zero Farm Area (0.0 ha) raises ValueError                          [PASS]
+  6.  Empty State string raises ValueError                               [PASS]
+  7.  Valid Price with Lag-1 + APMC normalization + zero fabrication     [PASS]
+      -> Pred=Rs.1,662.33/qtl, Normalized='Lasalgaon', Rolling_7D=None
+  8.  Missing Lag-1 -> Native NaN + District-Season-Commodity fallback   [PASS]
+      -> ColdStartPred=Rs.1,928.82/qtl, Fallback=Rs.1,650.00/qtl
+  9.  Unknown State/District/Market & no fallback -> safe cold-start     [PASS]
+      -> ColdStartPred=Rs.4,519.75/qtl, FallbackAvail=False
+  10. Unknown Commodity ('Saffron') raises ValueError                    [PASS]
+  11. Negative benchmark price (-100.0) raises ValueError                [PASS]
+  12. Invalid arrival date ('not-a-date') raises ValueError              [PASS]
+  13. Empty Market string raises ValueError                              [PASS]
+  14. AppTest Yield Page: Valid prediction renders XGBoost success card  [PASS]
+  15. AppTest Yield Page: Area=0 renders validation error                [PASS]
+  16. AppTest Yield Page: Unsupported custom crop renders clear error    [PASS]
+  17. AppTest Price Page: Valid Lag-1 renders Primary LightGBM mode      [PASS]
+  18. AppTest Price Page: Missing Lag-1 renders Cold-Start & Fallback    [PASS]
+  19. AppTest Price Page: Unseen custom market shows Unseen Notice       [PASS]
+  20. AppTest Yield Page: Simulated missing model renders UI error       [PASS]
+  21. AppTest full app.py boot + navigation to Yield & Price pages       [PASS]
+
+Suite B: Inference Engine Regression Tests (scripts/test_prediction_engine.py)
+  Result: 19 PASSED, 0 FAILED
+
+--------------------------------------------------------------------------------
+5. UNRESOLVED LIMITATIONS & SCOPE NOTES
+--------------------------------------------------------------------------------
+  1. Environmental Parameters in Yield Page (Section 2):
+     Soil type, irrigation source, NPK, rainfall, and temperature fields are
+     preserved in the UI for visual continuity and recorded as advisory context,
+     as the historical Ministry of Agriculture dataset lacks farm-level sensor
+     columns. They do not alter the XGBoost numeric output.
+  2. Single-Date Price Prediction Horizon:
+     The LightGBM model estimates modal price for a single arrival date only.
+     True multi-day (7/14/30-day) price forecasting remains out of scope until
+     multi-horizon target pipelines are developed.
+  3. Other Dashboard Pages Remaining on Phase 1 Demo Data:
+     Per Phase 4 Step 3 scope, pages p1_dashboard.py, p4_market.py,
+     p5_analytics.py, p6_history.py, and p7_reports.py remain unchanged and
+     will be connected in subsequent steps.
+  4. Streamlit Deprecation Notice:
+     Streamlit logged deprecation notices for `use_container_width=True` (to be
+     migrated to `width='stretch'` in a future UI maintenance pass).
+
+--------------------------------------------------------------------------------
+6. FINAL 10-POINT VERIFICATION AUDIT (scripts/verify_phase4_step3.py)
+--------------------------------------------------------------------------------
+An independent end-to-end UI-to-model verification pass tested all 10
+requirements directly against Streamlit AppTest sessions and raw model binaries:
+
+  [PASS] 1. Crop Yield page calls real XGBoost inference service
+            UI output (3.10 MT/ha) matches direct XGBoost inference (3.10 MT/ha).
+  [PASS] 2. Farmer cultivated area NOT passed as district Area_Hectares
+            Changing user_farm_area_ha from 4.5 ha to 100.0 ha leaves Yield
+            unchanged (3.10 MT/ha) and District Baseline Acreage at 132,447.0 ha.
+  [PASS] 3. Estimated production equals predicted yield * cultivated area
+            4.5 ha -> 13.93 MT; 100.0 ha -> 309.66 MT (exact parity).
+  [PASS] 4. Environmental advisory fields do not modify model predictions
+            Changing Soil, Irrigation, NPK (120->350), Rainfall (950->2200),
+            and Temp (28.5->41.5) leaves Yield (3.10 MT/ha) and Production
+            (309.66 MT) strictly identical.
+  [PASS] 5. Crop Price page calls real LightGBM inference service
+            UI output (Rs. 1,667.67/qtl on 2026-04-15) matches direct LightGBM
+            inference (Rs. 1,667.67/qtl).
+  [PASS] 6. Price predictions are for one specified arrival date only
+            Verified 1 st.date_input widget, 0 forecast horizon selectors, and
+            exact rendered Prediction Date = 2026-04-15.
+  [PASS] 7. Historical lag features and fallback logic work correctly
+            With Lag-1 ON: Rolling_7D_Price remains None (unfabricated).
+            With Lag-1 OFF: Cold-start prediction (Rs. 1,618.17/qtl) displays
+            alongside Cold-Start & Fallback Mode notice and District-Season-
+            Commodity median.
+  [PASS] 8. No hardcoded 4.8%, sine-wave, or sample predictions remain
+            Static audit of pages/p2_yield.py and pages/p3_price.py found 0
+            occurrences of SAMPLE_YIELD_RESULTS, SAMPLE_PRICE_RESULTS,
+            get_yield_comparison, get_price_forecast, get_monthly_price_data,
+            delta_pct = 4.8, demo_banner, or Forecast Horizon.
+  [PASS] 9. Model-loading errors and invalid inputs handled safely
+            Invalid Yield area=0, invalid Price Lag-1=0, simulated missing
+            yield_xgboost_regressor.joblib, and simulated missing
+            price_lightgbm_regressor.joblib all surface clean st.error banners
+            without unhandled exceptions.
+  [PASS] 10. Existing page design & navigation (Post-statsmodels Fix)
+            All 8 sidebar routes in app.py verified cleanly with zero exceptions
+            after adding `statsmodels>=0.14.0` to requirements.txt and installing
+            statsmodels-0.15.0:
+              - nav_Dashboard               -> OK
+              - nav_Crop_Yield_Prediction   -> OK
+              - nav_Crop_Price_Prediction   -> OK
+              - nav_Market_Insights         -> OK
+              - nav_Model_Analytics         -> OK (OLS scatter trendline traces: 2)
+              - nav_Prediction_History      -> OK
+              - nav_Reports                 -> OK
+              - nav_About_Project           -> OK
+
+Defects Found & Resolved:
+  - DEFECT-1 (Pre-existing, RESOLVED):
+    File: components/charts.py (line 123, scatter_chart) & requirements.txt
+    Issue: `px.scatter(..., trendline="ols")` on Model Analytics required the
+    uninstalled `statsmodels` package, causing `ModuleNotFoundError`.
+    Resolution: Added `statsmodels>=0.14.0` to requirements.txt, installed
+    `statsmodels-0.15.0` in the environment, verified `scatter_chart()` OLS
+    trendline trace rendering (['markers', 'lines']), verified `Model Analytics`
+    loads with 0 exceptions, and re-ran scripts/verify_phase4_step3.py (10/10 PASS).
+  - Step 3 Integration Defects Found: 0.
+
+--------------------------------------------------------------------------------
+7. CONCLUSION
+--------------------------------------------------------------------------------
+All 10 Phase 4 Step 3 verification criteria and all 8 Streamlit application
+routes are verified passing (10/10 checks passed, 0 failures), with the live
+Streamlit server confirmed running on http://localhost:8501.
+================================================================================

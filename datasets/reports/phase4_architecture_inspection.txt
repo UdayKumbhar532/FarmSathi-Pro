@@ -1,0 +1,259 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 STEP 1 — PROJECT ARCHITECTURE INSPECTION REPORT
+================================================================================
+Report Date: November 30, 2026
+Audit Scope: Pre-Integration Architectural Audit of Frontend, Backend & ML Assets
+Artifact Location: datasets/reports/phase4_architecture_inspection.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY & INSPECTION MANDATE
+--------------------------------------------------------------------------------
+This inspection audits the existing FarmSathi Pro codebase to prepare for
+Phase 4: Backend and ML Model Integration. The objective is to map all existing
+frontend components, evaluate current prediction pathways, catalog trained ML
+artifacts, and design the integration architecture without altering code or models.
+
+Current State Assessment:
+  - Frontend: Fully functional 8-page Streamlit web application with modern CSS
+    design, responsive layouts, interactive Plotly charts, and form controls.
+  - Backend/ML: Fully trained, evaluated, and certified machine learning models
+    from Phase 3 (XGBoost for Yield, LightGBM for Price) stored as serialized
+    artifacts in ml_training/saved_models/.
+  - Integration Status: 100% decoupled. The current frontend operates entirely
+    on mock constants and simulated formulas in utils/sample_data.py. No live
+    ML model inference or real feature preprocessing is currently connected.
+
+The platform is structurally ready for backend integration.
+
+--------------------------------------------------------------------------------
+2. CURRENT PROJECT FOLDER STRUCTURE
+--------------------------------------------------------------------------------
+FarmSathi Pro/
+├── app.py                          # Streamlit application entry point
+├── requirements.txt                # Python dependencies
+├── README.md                       # Project documentation
+│
+├── assets/
+│   ├── scripts/
+│   │   └── interactions.js         # Client-side UI interactions
+│   └── styles/
+│       ├── main.css                # Base typography and design variables
+│       ├── layout.css              # Grid system, page framing, wrappers
+│       ├── components.css          # Cards, badges, buttons, panels
+│       ├── dashboard.css           # KPI metrics, hero banners
+│       ├── forms.css               # Input fields, selectboxes, validation
+│       └── responsive.css          # Mobile and tablet breakpoints
+│
+├── components/
+│   ├── __init__.py
+│   ├── cards.py                    # Metric cards, result cards, algo cards
+│   ├── charts.py                   # Plotly charts (bar, line, scatter)
+│   ├── header.py                   # Top breadcrumbs and universal navigation
+│   └── sidebar.py                  # Collapsible left navigation bar
+│
+├── pages/
+│   ├── __init__.py
+│   ├── p1_dashboard.py             # Dashboard (KPIs, market overview)
+│   ├── p2_yield.py                 # Crop Yield Prediction Interface
+│   ├── p3_price.py                 # Crop Price Forecasting Interface
+│   ├── p4_market.py                # Market Insights & Agmarknet trends
+│   ├── p5_analytics.py             # ML Model Analytics & Benchmarks
+│   ├── p6_history.py               # Prediction History & Logs
+│   ├── p7_reports.py               # Report Generation & Downloads
+│   └── p8_about.py                 # About Project & Documentation
+│
+├── datasets/
+│   ├── raw/                        # Original raw CSV and Parquet files
+│   ├── processed/                  # Consolidated cleaned Parquet datasets
+│   └── reports/                    # Verified technical audit & strategy reports
+│
+├── ml_training/
+│   ├── baselines/                  # Crop yield & price baseline scripts
+│   ├── features/                   # Engineered training, val, test datasets
+│   │   ├── crop_yield_feature_pipeline.json
+│   │   ├── crop_price_feature_pipeline.json
+│   │   ├── crop_yield_train.parquet (55,216 rows)
+│   │   ├── crop_price_train.parquet (2,854,561 rows)
+│   │   └── crop_yield_zero_cases.parquet (230 rows)
+│   ├── models/                     # Advanced ML training scripts
+│   ├── results/                    # Verified metric JSONs & audit results
+│   └── saved_models/               # Serialized model weights (.joblib)
+│       ├── yield_xgboost_regressor.joblib   [SELECTED PRIMARY YIELD]
+│       ├── price_lightgbm_regressor.joblib  [SELECTED PRIMARY PRICE]
+│       ├── price_feature_imputer.joblib     [FOR SCIKIT-LEARN MODELS]
+│       └── (10 additional comparison model artifacts)
+│
+├── utils/
+│   ├── __init__.py
+│   ├── helpers.py                  # CSS loader, section titles, banners
+│   ├── sample_data.py              # Mock constants, sample metrics, demo data
+│   └── formatting.py               # Currency and unit formatters
+│
+└── scripts/                        # Utility, audit & verification scripts
+
+--------------------------------------------------------------------------------
+3. EXISTING FRONTEND-TO-BACKEND FLOW
+--------------------------------------------------------------------------------
+Execution Flow:
+  1. Entry Point: streamlit run app.py
+  2. app.py sets wide layout, injects CSS via utils.helpers.load_css(), and
+     initializes st.session_state["current_page"] = "Dashboard".
+  3. components.sidebar.render_sidebar() renders navigation buttons; clicking
+     a button sets st.session_state["current_page"] and triggers st.rerun().
+  4. components.header.render_header() displays top breadcrumb navigation.
+  5. app.py looks up page module in PAGE_MAP and calls page_module.render().
+
+Prediction Flow on Crop Yield Page (pages/p2_yield.py):
+  - User fills st.form("yield_prediction_form") with Crop, State, District,
+    Season, Area, Soil, Irrigation, Fertilizer, Rainfall, Temperature.
+  - User clicks "Predict Crop Yield" button.
+  - Form executes:
+      predicted_yield = SAMPLE_YIELD_RESULTS.get(crop, 2.75)
+      total_production = round(predicted_yield * area, 2)
+  - Hardcoded dictionary lookup from utils.sample_data returns static value.
+  - Result card and comparative Plotly chart display demo data.
+  - No ML inference, no feature transformation, and no backend model call occurs.
+
+Prediction Flow on Crop Price Page (pages/p3_price.py):
+  - User fills st.form("price_forecast_form") with Crop, Variety, State,
+    District, Market, Forecast Horizon, Recent Benchmark Modal Rate.
+  - User clicks "Predict Market Price" button.
+  - Form executes:
+      base_price = SAMPLE_PRICE_RESULTS.get(crop, current_modal)
+      predicted_modal = int(base_price * (1 + 4.8 / 100))
+  - Hardcoded heuristic applies fixed +4.8% delta.
+  - Synthetic sine-wave generator creates mock 7-day trajectory.
+  - No ML inference, no feature transformation, and no backend model call occurs.
+
+--------------------------------------------------------------------------------
+4. FILES THAT REQUIRE INTEGRATION IN PHASE 4
+--------------------------------------------------------------------------------
+The following files require targeted modification to connect real ML backends:
+
+  1. pages/p2_yield.py (Crop Yield Page):
+     - Replace mock dictionary lookup with call to ML Yield Inference Engine.
+     - Connect form inputs (State, District, Crop, Season, Area) to model features.
+     - Clarify role of agronomic environmental inputs (Soil, Irrigation, Weather)
+       as advisory context rather than direct training features of the macro model.
+     - Display model confidence, fallback indicators, and feature contributions.
+
+  2. pages/p3_price.py (Crop Price Page):
+     - Replace mock +4.8% formula with call to ML Price Inference Engine.
+     - Apply APMC market name normalization to unlock 94.58% known market codes.
+     - Pass native NaNs for missing lag features to LightGBM.
+     - Connect Recent Benchmark Modal Rate to Lag_1_Price feature.
+     - Generate realistic multi-day price forecast trajectories based on cyclical
+       calendar signals and learned momentum ratios.
+
+  3. pages/p5_analytics.py (Model Analytics Page):
+     - Replace mock metrics (YIELD_MODEL_METRICS, PRICE_MODEL_METRICS) with real
+       Phase 3 evaluation metrics from ml_training/results/crop_yield_model_metrics.json
+       and crop_price_model_metrics.json.
+     - Display all 6 evaluated algorithms (Ridge, Decision Tree, Random Forest,
+       XGBoost, LightGBM, CatBoost) instead of only 4.
+     - Showcase holdout test metrics, common-subset baselines, and fallback breakdown.
+
+  4. pages/p6_history.py (Prediction History Page):
+     - Connect real prediction results to history logging.
+     - Record model version, prediction timestamp, feature inputs, and outputs.
+
+  5. utils/sample_data.py & Dropdown Providers:
+     - Align CROPS dropdown strictly with FarmSathi Pro's 9 approved crops:
+       Rice, Wheat, Cotton, Maize, Soyabean, Arhar/Tur, Potato, Onion, Tomato.
+       (Currently contains non-approved crops like Chilli, Groundnut, Banana).
+     - Populate dynamic State -> District -> Mandi hierarchy from verified
+       datasets (33 states, 400+ districts, 2,000+ mandis).
+
+  6. requirements.txt:
+     - Add lightgbm>=4.0.0 and joblib>=1.3.0 to dependencies list.
+
+--------------------------------------------------------------------------------
+5. MISSING COMPONENTS REQUIRED FOR ML INFERENCE
+--------------------------------------------------------------------------------
+To establish a clean, maintainable architecture, the following backend components
+must be created:
+
+  1. Prediction Engine Service Layer (e.g., services/prediction_engine.py):
+     - Encapsulated service class or functions for Yield and Price prediction.
+     - Model Caching: Use @st.cache_resource to load .joblib models once into RAM,
+       avoiding disk I/O bottlenecks on Streamlit reruns.
+     - Input Validation: Validate area > 0, price > 0, date validity.
+
+  2. Feature Preprocessor & Encoders:
+     - Yield Feature Pipeline:
+       * Maps State, District, Season, Crop to integer codes using
+         ml_training/features/crop_yield_feature_pipeline.json (-1 for unseen).
+       * Derives Crop_Group, Is_Vegetable_Group, Area_Hectares_Log, Trend_Index.
+       * Assembles ordered DataFrame for yield_xgboost_regressor.joblib.
+     - Price Feature Pipeline:
+       * Implements APMC Suffix Normalization:
+         re.sub(r'\s+APMC\b', '', market, flags=re.I).strip().
+       * Maps categoricals using ml_training/features/crop_price_feature_pipeline.json.
+       * Computes cyclical calendar features (Month_Sin/Cos, DayOfYear_Sin/Cos).
+       * Constructs lag and rolling inputs from user-supplied benchmark rate.
+       * Keeps native np.nan for missing lags when serving LightGBM.
+
+  3. Hierarchical Fallback Handlers:
+     - Yield Fallback: Baseline hierarchical median lookup (District+Crop ->
+       State+Crop -> National+Crop) when user inputs new district/crop pairings.
+     - Price Fallback: District-Season-Commodity median table (8,732 entries)
+       precomputed from crop_price_train.parquet for warm-start lag estimates.
+
+  4. Dataset Metadata Provider (e.g., services/metadata_service.py):
+     - Extracts unique valid dropdown hierarchies (State -> Districts -> Mandis,
+       Crop -> Varieties -> Grades) from the cleaned parquet datasets.
+
+--------------------------------------------------------------------------------
+6. POTENTIAL CONFLICTS, RISKS & MITIGATION STRATEGIES
+--------------------------------------------------------------------------------
+  1. Risk: Environmental Inputs Mismatch on Yield Page
+     - Context: Phase 1 UI collected Soil, Irrigation, NPK, Rainfall, Temperature.
+       However, the official Ministry of Agriculture dataset contains acreage,
+       season, and administrative boundaries, not micro-climate sensor data.
+     - Mitigation: Retain the environmental input fields on the UI for complete
+       agronomic profile collection, but clearly annotate in the results panel:
+       "Macro yield model predicts regional production capacity based on historical
+       district acreage trends. Environmental parameters serve as advisory guidelines."
+
+  2. Risk: Market Name Suffix Discrepancy (Blocker 1)
+     - Context: Raw 2026 test data appended ' APMC' to market names. Without
+       cleaning, 97.97% of mandis fall back to Market_Code = -1.
+     - Mitigation: Backend preprocessor will normalize market strings before
+       encoder lookup, immediately recovering 94.58% of known APMCs.
+
+  3. Risk: Imputer Misapplication on LightGBM (Blocker 2)
+     - Context: Passing median-imputed data to LightGBM degrades Test R2 from 0.9258
+     - Mitigation: Establish a strict routing contract:
+       * LightGBM receives raw features with native np.nan values.
+       * SimpleImputer is applied strictly to Scikit-learn models (RF, Ridge).
+
+  4. Risk: Memory & Latency Overhead in Streamlit
+     - Context: Serialized Random Forest is >100 MB; reloading models on every
+       form submission will freeze the UI for 2-5 seconds.
+     - Mitigation: LightGBM (1.5 MB) and XGBoost (1.2 MB) are compact and fast.
+       Wrapping model loaders in @st.cache_resource guarantees sub-millisecond
+       inference execution without memory bloat.
+
+  5. Risk: Unaligned Crop List in Dropdowns
+     - Context: utils/sample_data.py CROPS includes non-approved crops (Chilli,
+       Groundnut, Banana, Sugarcane) not present in the 9-crop trained models.
+     - Mitigation: Filter UI dropdowns strictly to the 9 verified crops:
+       Rice, Wheat, Cotton, Maize, Soyabean, Arhar/Tur, Potato, Onion, Tomato.
+
+--------------------------------------------------------------------------------
+7. CONCLUSION & PHASE 4 STEP 2 ROADMAP
+--------------------------------------------------------------------------------
+Inspection Verdict: READY FOR BACKEND INTEGRATION.
+
+The existing frontend is modular, clean, and well-architected with Streamlit forms
+and container layouts. The ML models are fully trained, verified, and saved on disk.
+
+Recommended Next Steps:
+  - Step 2: Implement services/prediction_engine.py with cached model loaders,
+    feature transformers, APMC normalization, and fallback mechanisms.
+  - Step 3: Implement services/metadata_service.py to supply real 9-crop, state,
+    district, and mandi dropdown hierarchies.
+  - Step 4: Integrate prediction engine into pages/p2_yield.py and pages/p3_price.py.
+  - Step 5: Update pages/p5_analytics.py with verified Phase 3 model metrics.
+  - Step 6: End-to-end regression testing and user workflow verification.
+================================================================================

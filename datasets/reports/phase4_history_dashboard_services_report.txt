@@ -1,0 +1,157 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 STEP 4.2 — SHARED HISTORY & DASHBOARD SERVICES REPORT
+================================================================================
+Report Date: December 1, 2026
+Scope: Persistent SQLite Prediction History & Cached Dashboard Aggregation Services
+Artifact Location: datasets/reports/phase4_history_dashboard_services_report.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+Phase 4 Step 4.2 implemented the shared backend persistence and dashboard
+aggregation infrastructure for FarmSathi Pro:
+  - Persistent SQLite prediction history store (services/history_service.py),
+    decoupled from Streamlit UI code.
+  - Automatic logging of successful ML predictions from pages/p2_yield.py and
+    pages/p3_price.py with rerun deduplication and error exclusion.
+  - Cached Dashboard aggregation service (services/dashboard_service.py) reading
+    live user prediction counts from SQLite alongside genuine processed dataset
+    statistics and Phase 3 JSON evaluation metrics.
+
+No trained models were modified, no dashboard redesign was performed, and no
+fabricated or sample data was introduced.
+
+--------------------------------------------------------------------------------
+2. FILES CREATED & MODIFIED
+--------------------------------------------------------------------------------
+Created Files:
+  1. services/history_service.py
+     - Streamlit-independent SQLite persistence layer (data/prediction_history.db).
+     - Automatic database & schema creation via init_history_db().
+     - Parameterized CRUD & aggregation helpers: insert_prediction(),
+       get_all_predictions(), get_predictions_by_type(), get_recent_predictions(),
+       get_prediction_counts(), and get_history_db_revision().
+  2. services/dashboard_service.py
+     - Cached dashboard aggregation layer using @st.cache_data (with lru_cache
+       CLI fallback).
+     - History-backed getters keyed on SQLite revision (row_count, max_id) plus
+       invalidate_dashboard_cache() so caches refresh immediately upon writes.
+     - Genuine data getters: get_total_yield_predictions(),
+       get_total_price_predictions(), get_prediction_activity_summary(),
+       get_recent_prediction_activities(), get_supported_crops(),
+       get_crop_yield_statistics(), get_mandi_price_summaries(), and
+       get_model_evaluation_metrics().
+  3. scripts/test_history_dashboard_services.py
+     - Automated 9-part verification test suite covering DB creation, inserts,
+       filtering, persistence across restart, Streamlit rerun deduplication,
+       dashboard aggregation accuracy, and missing/corrupted file handling.
+
+Modified Files:
+  4. pages/p2_yield.py
+     - Calls insert_prediction() and invalidate_dashboard_cache() after
+       successful XGBoost inference only.
+     - Tracks _yield_last_saved_payload in st.session_state to prevent duplicate
+       saves on Streamlit reruns; excludes validation and inference errors.
+  5. pages/p3_price.py
+     - Calls insert_prediction() and invalidate_dashboard_cache() after
+       successful LightGBM inference only.
+     - Tracks _price_last_saved_payload in st.session_state to prevent duplicate
+       saves on Streamlit reruns; excludes validation and inference errors.
+  6. services/__init__.py
+     - Exported public functions from history_service and dashboard_service.
+
+Unchanged Core Components Confirmed:
+  - pages/p1_dashboard.py, pages/p5_analytics.py, pages/p6_history.py,
+    ml_training/saved_models/*.joblib, datasets/processed/*.parquet,
+    ml_training/results/*.json.
+
+--------------------------------------------------------------------------------
+3. SQLITE DATABASE SCHEMA (data/prediction_history.db)
+--------------------------------------------------------------------------------
+Table: predictions (auto-created via CREATE TABLE IF NOT EXISTS)
+  - id               INTEGER PRIMARY KEY AUTOINCREMENT
+  - prediction_id    TEXT UNIQUE NOT NULL     (e.g. YLD-20261201-6F3497FE)
+  - event_key        TEXT UNIQUE              (optional idempotency key)
+  - prediction_type  TEXT NOT NULL CHECK (prediction_type IN ('Yield', 'Price'))
+  - crop             TEXT NOT NULL
+  - state            TEXT NOT NULL
+  - district         TEXT NOT NULL
+  - market           TEXT                     (NULL for Yield; required for Price)
+  - prediction_date  TEXT NOT NULL            (ISO YYYY-MM-DD)
+  - predicted_value  REAL NOT NULL CHECK (predicted_value >= 0)
+  - unit             TEXT NOT NULL            ('MT/ha' or '₹/quintal')
+  - model_name       TEXT NOT NULL
+  - created_at       TEXT NOT NULL            (UTC ISO timestamp)
+
+Indexes:
+  - idx_predictions_type_created ON predictions (prediction_type, id DESC)
+  - idx_predictions_created      ON predictions (id DESC)
+
+Duplicate Protection Strategy:
+  1. Session-state payload guard (_yield_last_saved_payload / _price_last_saved_payload)
+     in pages/p2_yield.py and pages/p3_price.py prevents duplicate writes across
+     Streamlit widget reruns.
+  2. Optional unique `event_key` in SQLite guarantees idempotency for repeated
+     callbacks.
+  3. Built-in 3-second identical-payload deduplication window in insert_prediction()
+     guards against rapid double-submissions.
+
+--------------------------------------------------------------------------------
+4. TESTS EXECUTED & VERIFIED RESULTS
+--------------------------------------------------------------------------------
+Suite A: History & Dashboard Services Suite (scripts/test_history_dashboard_services.py)
+  Result: 9/9 PASSED, 0 FAILED
+
+  [PASS] 1. Database creation (auto-dir, table & indexes)
+            Verified nested path auto-creation and `predictions` table schema.
+  [PASS] 2. Successful Yield insertion & invalid rejection
+            Inserted Yield prediction (`YLD-...`); verified negative values
+            raise ValueError and are never stored.
+  [PASS] 3. Successful Price insertion & missing-market rejection
+            Inserted Price prediction (`PRC-...`); verified Price records with
+            missing market raise ValueError and are never stored.
+  [PASS] 4. Retrieval and type filtering
+            Verified get_all_predictions() and get_predictions_by_type()
+            for 'Yield' and 'Price'.
+  [PASS] 5. Recent activity retrieval
+            Verified newest-first ordering (`ORDER BY id DESC LIMIT N`).
+  [PASS] 6. Persistence after application restart
+            Verified records persist across a fresh Python subprocess restart
+            reading the same SQLite database (`3 total, 2 Yield, 1 Price`).
+  [PASS] 7. Duplicate prevention during DB callbacks & Streamlit reruns
+            Verified idempotent event_key rejection, 3s rapid callback guard,
+            invalid Yield area=0 exclusion (`0` saved), valid Yield save (`1`),
+            and subsequent Streamlit widget/bare reruns (`1 -> 1`), plus Price
+            UI save & rerun deduplication (`1 -> 1`).
+  [PASS] 8. Dashboard aggregation accuracy & immediate cache refresh on write
+            Verified user prediction counts refresh immediately after DB write
+            (`1 -> 2` Yield, `1` Price); verified genuine dataset aggregates
+            (65,636 positive yield rows across 9 crops; 3,157,735 mandi price
+            rows; latest year 2026; 6+6 evaluation algorithms) without treating
+            dataset rows as user predictions.
+  [PASS] 9. Missing or corrupted source file handling
+            Verified missing Parquet, corrupted Parquet, corrupted JSON, and
+            corrupted SQLite files raise explicit DashboardDataError or
+            HistoryServiceError.
+
+Suite B: Phase 4 Step 3 Regression Verification (scripts/verify_phase4_step3.py)
+  Result: 10/10 PASSED, 0 FAILED (Zero regressions after history integration).
+
+--------------------------------------------------------------------------------
+5. UNRESOLVED LIMITATIONS
+--------------------------------------------------------------------------------
+  1. Dashboard & History Pages Not Yet Wired to Services:
+     Per Step 4.2 scope restrictions, pages/p1_dashboard.py, pages/p5_analytics.py,
+     and pages/p6_history.py still read Phase 1 sample helpers until Step 4.3
+     completes frontend dashboard/history integration.
+  2. Session-State Payload Guard Scope:
+     If a user intentionally clicks Predict twice consecutively in the same
+     session with 100% identical inputs, the session-state payload guard treats
+     it as a duplicate rerun save until inputs change or Form Reset is clicked.
+     Across separate sessions/restarts, identical predictions after 3 seconds
+     are saved normally.
+  3. Local Single-File SQLite Storage:
+     SQLite file persistence (`data/prediction_history.db`) is ideal for
+     single-instance Streamlit deployments; multi-worker horizontal scaling
+     would require migrating to a central RDBMS.
+================================================================================

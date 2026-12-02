@@ -1,0 +1,64 @@
+Begin **FarmSathi Pro — Phase 4, Step 2: Backend Inference Service**.
+
+Architecture inspection is complete.
+
+Selected models:
+- Crop Yield: `ml_training/saved_models/yield_xgboost_regressor.joblib`
+- Crop Price: `ml_training/saved_models/price_lightgbm_regressor.joblib`
+
+### Important preliminary checks
+
+Before implementation, inspect:
+1. `crop_yield_feature_pipeline.json`
+2. `crop_price_feature_pipeline.json`
+3. Both trained model artifacts and their expected feature names.
+4. The Phase 3 preprocessing scripts.
+5. The 8,732-entry training-only fallback lookup table.
+
+Pay particular attention to these requirements:
+
+- Yield `Area_Hectares` represents district-level historical acreage, not an individual farmer's farm size. Never substitute the user's farm area without a justified mapping.
+- Price features must follow the exact training feature schema.
+- LightGBM must receive native NaN values where appropriate.
+- Never calculate lag or rolling features using future observations.
+- Normalize trailing APMC suffixes before market encoder lookup.
+- Use the training-only fallback table for missing historical price information.
+- Do not fabricate future prices or assume that a single-date model automatically supports 7-, 14- or 30-day forecasting.
+
+### Implementation
+
+Create:
+
+`services/prediction_engine.py`
+
+Implement:
+- Cached loading of the selected trained models.
+- Model and artifact existence validation.
+- Exact feature ordering and validation.
+- Crop yield inference interface.
+- Crop price inference interface.
+- APMC market-name normalization.
+- Safe missing-value and fallback handling.
+- Clear error messages for invalid or unsupported inputs.
+
+Use `@st.cache_resource` for model loading.
+
+Do not modify the existing Streamlit pages yet.
+
+### Testing
+
+Create a small independent test script to verify:
+- Both models load successfully.
+- Required artifacts exist.
+- Feature names and ordering match training.
+- Missing price features are handled correctly.
+- Unknown market names are handled safely.
+- Invalid inputs return understandable errors.
+
+Save a report at:
+
+`datasets/reports/phase4_inference_service_report.txt`
+
+Do not retrain models, modify trained model artifacts, or introduce synthetic predictions.
+
+If the yield farm-area mapping or future price forecasting strategy cannot be justified from the available training data, document it as unresolved instead of inventing a solution.

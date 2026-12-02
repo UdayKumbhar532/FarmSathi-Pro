@@ -1,0 +1,32 @@
+{
+  "pipeline": "Crop Yield Baseline (Hierarchical Median)",
+  "target": "Crop_Yield_MT_per_Hectare",
+  "train_years": "1997-2011",
+  "val_years": "2012-2013",
+  "test_years": "2014",
+  "train_samples": 55216,
+  "val_samples": 7306,
+  "test_samples": 3114,
+  "val_metrics": {
+    "mae": 1.2383258050588208,
+    "rmse": 2.6561287377984835,
+    "r2": 0.8191883799953961,
+    "fallback_breakdown": {
+      "Level 1: District+Crop": 7138,
+      "Level 2: State+Crop": 152,
+      "Level 3: National+Crop": 16,
+      "Level 4: Global Median": 0
+    }
+  },
+  "test_metrics": {
+    "mae": 1.1419168151045758,
+    "rmse": 2.7742602667970395,
+    "r2": 0.7845837874263011,
+    "fallback_breakdown": {
+      "Level 1: District+Crop": 3012,
+      "Level 2: State+Crop": 95,
+      "Level 3: National+Crop": 7,
+      "Level 4: Global Median": 0
+    }
+  }
+}

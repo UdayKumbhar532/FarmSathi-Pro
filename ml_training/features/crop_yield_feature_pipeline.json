@@ -1,0 +1,58 @@
+{
+  "pipeline": "Crop Yield Feature Engineering",
+  "target_column": "Crop_Yield_MT_per_Hectare",
+  "feature_columns": [
+    "State",
+    "District",
+    "Season",
+    "Crop",
+    "Crop_Group",
+    "State_Code",
+    "District_Code",
+    "Season_Code",
+    "Crop_Code",
+    "Crop_Group_Code",
+    "Is_Vegetable_Group",
+    "Crop_Year",
+    "Trend_Index",
+    "Area_Hectares",
+    "Area_Hectares_Log"
+  ],
+  "excluded_leakage_columns": [
+    "Production_Raw",
+    "Production_MT",
+    "Production_Unit",
+    "Is_Zero_Production",
+    "Yield_Anomaly_Flag"
+  ],
+  "splits": {
+    "train_years": "1997-2011",
+    "train_count": 55216,
+    "val_years": "2012-2013",
+    "val_count": 7306,
+    "test_years": "2014",
+    "test_count": 3114
+  },
+  "categorical_mappings": {
+    "State": {
+      "num_categories": 33,
+      "unknown_code": -1
+    },
+    "District": {
+      "num_categories": 629,
+      "unknown_code": -1
+    },
+    "Season": {
+      "num_categories": 6,
+      "unknown_code": -1
+    },
+    "Crop": {
+      "num_categories": 9,
+      "unknown_code": -1
+    },
+    "Crop_Group": {
+      "num_categories": 5,
+      "unknown_code": -1
+    }
+  }
+}

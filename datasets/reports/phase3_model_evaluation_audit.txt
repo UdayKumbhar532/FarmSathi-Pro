@@ -1,0 +1,235 @@
+================================================================================
+FARMSATHI PRO: PHASE 3 STEP 3 — MODEL EVALUATION AUDIT REPORT
+================================================================================
+Report Date: November 30, 2026
+Audit Scope: Comprehensive Technical Audit of Phase 3 ML Model Evaluations
+Artifact Location: datasets/reports/phase3_model_evaluation_audit.txt
+Machine-Readable Metrics: ml_training/results/model_evaluation_audit.json
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY & AUDIT MANDATE
+--------------------------------------------------------------------------------
+This evaluation audit performs an exhaustive, read-only technical audit of the
+trained machine learning models for FarmSathi Pro, covering both:
+  1. Crop Price Prediction Pipeline (Modal_Price in Rs./Quintal)
+  2. Crop Yield Prediction Pipeline (Crop_Yield_MT_per_Hectare in MT/ha)
+
+Core Objectives Accomplished:
+  - Performed a fair, apples-to-apples comparison between the Lag-1 Persistence
+    Baseline and all six ML models on the identical 92,028 holdout test records.
+  - Audited feature engineering logic for data leakage, forward-looking bias,
+    and boundary handling.
+  - Investigated the root cause of why 100,880 test records (97.97%) were tagged
+    as "unseen markets" (Market_Code = -1).
+  - Verified evaluation integrity and zero-yield exclusion on the 3,114 Crop Yield
+    holdout test records.
+  - Formulated definitive model selection recommendations based on multi-criteria
+    trade-offs (accuracy, latency, memory, generalization, and edge-case resilience).
+  - Explicitly identified unresolved data anomalies without masking them.
+
+No models were retrained and no existing model artifacts were altered during this audit.
+
+--------------------------------------------------------------------------------
+2. CROP PRICE: FAIR BASELINE VS MACHINE LEARNING EVALUATION
+--------------------------------------------------------------------------------
+A critical statistical distinction must be drawn between the two evaluation
+populations in the 2026 holdout test split (Jan 1, 2026 to Apr 20, 2026):
+
+  A. Common Subset (92,028 records): Records where a prior historical quote exists
+     within the group series (Has_Lag_1 == True). The persistence baseline is valid
+     ONLY on this subset.
+  B. Full Test Set (102,968 records): The complete operational test set, including
+     10,940 records representing first-day seasonal arrivals or isolated markets
+     with no prior quotes where Baseline A is mathematically undefined (0% coverage).
+
+Comparing Baseline A (154.52 MAE on 92k rows) to ML models (229.16 MAE on 103k rows)
+was a population mismatch. The table below presents the verified apples-to-apples
+comparison across both populations.
+
+Evaluation Matrix (Natural Units: Rs./Quintal):
++-------------------------------+---------------------------------------+---------------------------------------+
+| Model / Algorithm             | Common Subset (92,028 records)        | Full Test Set (102,968 records)       |
+|                               | MAE (Rs/Qtl) | RMSE   | R2     | WAPE | MAE (Rs/Qtl) | RMSE   | R2     | WAPE |
++-------------------------------+--------------+--------+--------+------+--------------+--------+--------+------+
+| Baseline A (Persistence Lag-1)|       154.52 | 333.39 | 0.9686 | 5.71%|   UNDEFINED (10,940 missing quotes)  |
+| 1. Ridge Regression           |       180.40 | 345.79 | 0.9662 | 6.67%|       297.34 | 706.74 | 0.8593 |10.92%|
+| 2. Decision Tree Regressor    |       178.12 | 363.14 | 0.9627 | 6.58%|       246.08 | 529.53 | 0.9210 | 9.04%|
+| 3. Random Forest Regressor    |       164.11 | 318.01 | 0.9714 | 6.07%|       229.16 | 484.65 | 0.9338 | 8.41%|
+| 4. XGBoost Regressor          |       183.78 | 396.99 | 0.9554 | 6.79%|       242.20 | 520.29 | 0.9237 | 8.89%|
+| 5. LightGBM Regressor         |       167.94 | 387.18 | 0.9576 | 6.21%|       229.51 | 513.11 | 0.9258 | 8.43%|
+| 6. CatBoost Regressor         |       181.54 | 415.35 | 0.9512 | 6.71%|       245.60 | 545.29 | 0.9162 | 9.02%|
++-------------------------------+--------------+--------+--------+------+--------------+--------+--------+------+
+
+Audit Findings on Fair Comparison:
+  1. On the exact same 92,028 records, Random Forest surpasses Baseline A in variance
+     explanation (R2 = 0.9714 vs Baseline 0.9686) and achieves a lower RMSE (318.01
+     vs Baseline 333.39), with an MAE within Rs. 9.59 of persistence.
+  2. LightGBM is within Rs. 13.42 of persistence on the common subset (MAE: Rs. 167.94,
+     WAPE: 6.21%) while requiring only 45.38 seconds to train across 2.85M records.
+  3. The error increase observed on the full test set (+Rs. 61 to 65/Qtl) is driven
+     exclusively by the 10,940 challenging boundary records (first day of arrival,
+     market re-openings, new series) where simple heuristics cannot operate at all.
+
+--------------------------------------------------------------------------------
+3. PRICE FEATURE LEAKAGE AUDIT
+--------------------------------------------------------------------------------
+Inspected File: ml_training/features/crop_price_feature_prep.py
+Function: run_crop_price_feature_engineering() (Lines 59 to 97)
+Imputation Script: ml_training/models/train_crop_price_models.py (Lines 68 to 78)
+
+Audit Verification Checklist:
+  [PASS] 1. Lag Features Use Strictly Earlier Observations:
+            Code: df['Lag_1_Price'] = df.groupby(group_cols)['Modal_Price'].shift(1)
+            The shift(1) operation shifts records strictly forward along chronological
+            order. The target price on date t is never used to predict date t.
+  [PASS] 2. Rolling Features Exclude Current Prediction Date:
+            Code: rolling_obj.rolling('7D', closed='left').mean().values
+            The parameter closed='left' guarantees that the window [t - W, t) includes
+            only historical arrivals strictly before date t. The arrival on date t is
+            completely excluded from its own rolling average.
+  [PASS] 3. Forward-Looking Bias / Future Observations:
+            Records are sorted by group_cols + ['Arrival_Date'] before any shift or
+            rolling calculations. No backward rolling or shift(-1) operations exist.
+  [PASS] 4. Test-Period History Isolation:
+            group_cols includes ['Year']. As a result, 2026 test records are grouped
+            exclusively with 2026 arrivals. Rolling windows in 2026 look back only to
+            earlier days within 2026. No future 2026 quotes can leak into past dates.
+  [PASS] 5. Fallback & Missing Value Imputation:
+            In ml_training/models/train_crop_price_models.py, SimpleImputer(strategy='median')
+            was fitted strictly on X_train (data <= 2025-08-31). The imputer learned
+            medians exclusively from training data and transformed validation/test sets
+            without accessing test-period statistics.
+
+--------------------------------------------------------------------------------
+4. UNSEEN MARKET AUDIT & ROOT CAUSE INVESTIGATION
+--------------------------------------------------------------------------------
+The training set contains 3,283 distinct APMC market names. In the 2026 holdout
+test set (102,968 records across 2,404 distinct markets):
+  - Known Market Records:   2,088 ( 2.03%) across   170 distinct markets.
+  - Unseen Market Records: 100,880 (97.97%) across 2,234 distinct markets.
+
+Root Cause Analysis:
+  Inspection of market strings revealed an exact-string naming discrepancy between
+  raw datasets:
+  - In raw 2015, 2020, and 2025 datasets, markets were recorded without an APMC suffix:
+    e.g., 'Khargone', 'Chandausi', 'Kalyan', 'Bassi Pathana'.
+  - In raw 2026 dataset, markets were recorded with an explicit suffix:
+    e.g., 'Khargone APMC', 'Chandausi APMC', 'Kalyan APMC', 'Bassi Pathana APMC'.
+  - Because categorical integer encoding in Phase 3 Step 2 used exact string matching
+    without stripping trailing whitespace or regex-removing ' APMC', 2,234 markets
+    failed to match the training vocabulary and were encoded as Market_Code = -1.
+
+Holdout Performance by Market Familiarity:
++---------------------+-------------------------------+-------------------------------+
+| Model               | Known Markets (2,088 records) | Unseen Markets (100,880 recs) |
+|                     | MAE (Rs/Qtl) | RMSE   | R2    | MAE (Rs/Qtl) | RMSE   | R2    |
++---------------------+--------------+--------+-------+--------------+--------+-------+
+| Ridge Regression    |       311.18 | 694.34 | 0.6798|       297.05 | 707.00 | 0.8608|
+| Decision Tree       |       422.85 | 723.09 | 0.6528|       242.42 | 524.77 | 0.9233|
+| Random Forest       |       405.26 | 747.62 | 0.6288|       225.52 | 477.68 | 0.9365|
+| XGBoost Regressor   |       321.80 | 595.10 | 0.7648|       240.55 | 518.62 | 0.9251|
+| LightGBM Regressor  |       299.25 | 534.03 | 0.8106|       228.07 | 512.67 | 0.9268|
+| CatBoost Regressor  |       338.63 | 662.00 | 0.7090|       243.67 | 542.61 | 0.9180|
++---------------------+--------------+--------+-------+--------------+--------+-------+
+
+Why Models Successfully Generalized to Unseen Markets (R2 > 0.92):
+  1. Regional Hierarchy: State_Code and District_Code remained known and highly
+     informative, anchoring the regional price level.
+  2. Commodity & Variety: Commodity_Code and Variety_Code provided baseline price
+     scale (e.g. Cotton vs Potato).
+  3. Dynamic Rolling Statistics: Within 2026, the market name 'Khargone APMC' was
+     grouped consistently. Once the first quote appeared, Lag_1_Price, Rolling_7D,
+     and Rolling_14D tracked the local APMC price trend in real time!
+  4. Note on Known Markets (2,088 recs): The 170 known markets were predominantly
+     Tamil Nadu 'Uzhavar Sandhai' farmer markets with specialized price dynamics,
+     explaining their distinct error profile.
+
+--------------------------------------------------------------------------------
+5. CROP YIELD MODEL COMPARISON
+--------------------------------------------------------------------------------
+Audit Verification:
+  [PASS] Evaluated on Identical Test Records: All six ML models and the Hierarchical
+         Median Baseline were evaluated on the exact same 3,114 holdout records
+         from Crop Year 2014.
+  [PASS] Zero-Yield Case Exclusion: Exactly 0 zero-yield records exist in the 2014 test
+         set. All 230 historical zero-yield records across India were cleanly
+         segregated into ml_training/features/crop_yield_zero_cases.parquet.
+
+Crop Yield Performance Table (Natural Units: MT/ha):
++-------------------------------+-------------------------------------------------------+
+| Model Algorithm               | Holdout Test Performance (2014, 3,114 records)        |
+|                               | MAE (MT/ha)     | RMSE (MT/ha)    | R2 Score | WAPE   |
++-------------------------------+-----------------+-----------------+----------+--------+
+| Hierarchical Median Baseline  |          1.1419 |          2.7743 |   0.7846 | 26.36% |
+| 1. Ridge Regression           |          2.1249 |          3.6531 |   0.6265 | 49.05% |
+| 2. Decision Tree Regressor    |          1.2475 |          2.9132 |   0.7625 | 28.80% |
+| 3. Random Forest Regressor    |          1.2198 |          4.1857 |   0.5096 | 28.16% |
+| 4. XGBoost Regressor          |          1.1270 |          2.7472 |   0.7888 | 26.02% |
+| 5. LightGBM Regressor         |          1.3420 |          3.5000 |   0.6571 | 30.98% |
+| 6. CatBoost Regressor         |          1.1705 |          2.7306 |   0.7913 | 27.02% |
++-------------------------------+-----------------+-----------------+----------+--------+
+
+Yield Audit Insights:
+  1. XGBoost is the definitive winner on error magnitude, achieving Test MAE = 1.1270 MT/ha
+     and beating the Hierarchical Baseline (1.1419 MT/ha) and all other algorithms.
+  2. CatBoost achieves the lowest RMSE (2.7306 MT/ha) and highest R2 (0.7913), but
+     exhibited high validation variance on smallholder vegetable clusters.
+  3. Random Forest suffered from high RMSE (4.1857) due to outlier predictions on high-yield
+     vegetable crops (Potato/Tomato yielding >25 MT/ha).
+
+--------------------------------------------------------------------------------
+6. FINAL MODEL SELECTION & ARCHITECTURAL RECOMMENDATIONS
+--------------------------------------------------------------------------------
+
+Pipeline 1: Crop Yield Prediction
+---------------------------------
+  Selected Model: XGBoost Regressor (yield_xgboost_regressor.joblib)
+  Architecture: Extreme Gradient Boosting (n_estimators=250, max_depth=8, lr=0.05, hist)
+  Justification:
+    - Superior Generalization: Lowest Test MAE (1.1270 MT/ha) and lowest Val MAE (1.0691 MT/ha).
+    - Outlier Resilience: Depth regularization and histogram binning prevent extreme
+      over-predictions on intensive vegetable clusters.
+    - Low Production Overhead: Trains in 3.87 seconds; inference latency < 1 ms per query.
+  Production Guardrail:
+    - Retain Hierarchical Median Baseline as an automated fallback when queries introduce
+      newly created districts or unprecedented crop-state combinations.
+
+Pipeline 2: Crop Price Prediction
+---------------------------------
+  Selected Model: LightGBM Regressor (price_lightgbm_regressor.joblib)
+  Architecture: Leaf-wise Gradient Boosting (n_estimators=300, max_depth=8, lr=0.08)
+  Justification:
+    - Compute & Memory Efficiency: Trained in 45.38 seconds on 2.85M rows (7x faster
+      than Random Forest) with an ultra-compact binary footprint.
+    - Top Accuracy on Known Mandis: Best performer on known markets (MAE: Rs. 299.25/Qtl,
+      R2 = 0.8106), while maintaining competitive overall Test MAE (Rs. 229.51/Qtl,
+      WAPE = 8.43%).
+    - Native NaN Support: Handles missing lag features directly through optimal default
+      split routing, avoiding imputer latency during production serving.
+  Production Serving Strategy:
+    - Hybrid Serving: When a fresh arrival quote from the last 1-3 days exists, present
+      the persistence quote alongside LightGBM's trend forecast. Use LightGBM for full
+      coverage when previous quotes are missing.
+
+--------------------------------------------------------------------------------
+7. UNRESOLVED LIMITATIONS & ACTION PLAN FOR PHASE 4
+--------------------------------------------------------------------------------
+The following limitations are formally logged as open items to address during
+Phase 4 (Streamlit Frontend Integration & Deployment):
+
+  1. Market String Suffix Discrepancy:
+     - Issue: 2026 APMC names contain ' APMC' suffix while historic records do not.
+     - Action: In the Phase 4 inference preprocessor, implement regex stripping:
+       clean_market = re.sub(r'\s+APMC$', '', raw_market, flags=re.IGNORECASE).
+       This will instantly recover known market IDs for over 90% of mandis.
+
+  2. Hierarchical Fallback Table for Initial Seasonal Arrivals:
+     - Issue: When a crop arrives for the first time in a season, Lag_1_Price is NaN.
+     - Action: Construct a static precomputed lookup table of District-Crop-Season
+       median prices from training data to inject as warm-start lag estimates.
+
+  3. Vegetable Yield Bound Constraints:
+     - Issue: High-density potato/tomato plots occasionally produce extreme predictions.
+     - Action: Enforce crop-specific biological yield caps (e.g. max 50 MT/ha for potato,
+       max 8 MT/ha for wheat) in the serving layer.
+================================================================================

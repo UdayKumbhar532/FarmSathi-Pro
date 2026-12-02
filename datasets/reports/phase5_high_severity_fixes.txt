@@ -1,0 +1,166 @@
+================================================================================
+FARMSATHI PRO: PHASE 5, STEP 2 — HIGH-SEVERITY SECURITY FIXES REPORT
+================================================================================
+Report Date: December 2, 2026
+Workspace: c:\Users\udayr\FarmSathi pro
+Deliverable: datasets/reports/phase5_high_severity_fixes.txt
+
+--------------------------------------------------------------------------------
+1. FILES CHANGED & CREATED
+--------------------------------------------------------------------------------
+Modified Files (SEC-HIGH-01 — HTML Injection Prevention):
+  1. components/cards.py
+     - Added `html.escape(..., quote=True)` across `stat_card()`, `result_card()`
+       (title, value, unit, and every key/value in `details`),
+       `action_card_html()`, and `algo_card()`.
+  2. utils/helpers.py
+     - Added `html.escape(..., quote=True)` across `demo_banner()`,
+       `page_header()`, `section_title()`, `badge()`, and the `title` parameter
+       of `info_panel()` (preserving structural HTML body layout for callers).
+  3. pages/p1_dashboard.py
+     - Escaped all SQLite-sourced recent prediction activity fields (`crop`,
+       `location` built from `district`/`state`/`market`, `prediction_type`,
+       `badge_color`, `predicted_value` string, `prediction_date`, `created_at`)
+       via `html.escape(..., quote=True)` before rendering `.fs-activity-item`
+       HTML blocks, ensuring even untrusted/pre-existing DB records are safe.
+     - Escaped seasonal info card fields (`icon`, `season`, `period`, `crops`,
+       `note`) and hero banner date/season text.
+  4. pages/p2_yield.py
+     - `result_card()` now escapes all Yield prediction details (including custom
+       `state` and `district`); additionally escaped advisory `soil` and
+       `irrigation` values interpolated inside `info_panel()`.
+  5. pages/p3_price.py
+     - `result_card()` now escapes all Price prediction details (including custom
+       `variety`, `state`, `district`, `market`, `market_normalized`);
+       additionally escaped trading-band summary strings.
+
+Created Files (CFG-HIGH-01 & Verification):
+  6. .gitignore
+     - Root-level repository exclusion rules protecting runtime SQLite DBs,
+       secrets/env files, caches, raw/redundant datasets, and unused model/split
+       artifacts while preserving every runtime-required file.
+  7. scripts/test_phase5_high_security.py
+     - Automated security regression & `.gitignore` verification test suite.
+
+--------------------------------------------------------------------------------
+2. EXACT VULNERABILITIES FIXED & REMEDIATION DETAILS
+--------------------------------------------------------------------------------
+1. [HIGH] SEC-HIGH-01: Stored & Reflected HTML Injection (XSS Risk)
+   - Root Cause: Custom user text inputs (`State`, `District`, `Market`,
+     `Variety`) on pages/p2_yield.py and pages/p3_price.py—and persisted SQLite
+     rows rendered on pages/p1_dashboard.py—were interpolated unescaped into
+     `st.markdown(..., unsafe_allow_html=True)` HTML templates.
+   - Fix Applied: All dynamic values passed into shared HTML card builders
+     (`components/cards.py`, `utils/helpers.py`) and page-level HTML cards
+     (`pages/p1_dashboard.py`, `pages/p2_yield.py`, `pages/p3_price.py`) are
+     now escaped at the rendering boundary with `html.escape(str(val), quote=True)`.
+   - Behavior Preserved: UI styling, layout, approved crop names, ML features,
+     and numerical model predictions are completely unchanged, while adversarial
+     tags such as `<img src=x ...>`, `<script>...</script>`, `<svg ...>`, and
+     `<iframe ...>` render safely as escaped visible text (`&lt;...&gt;`).
+
+2. [HIGH] CFG-HIGH-01: Missing `.gitignore` & Unprotected Deployment Scope
+   - Root Cause: No `.gitignore` existed at repository root, risking accidental
+     commits of runtime SQLite user history (`data/prediction_history.db`),
+     `.env`/`.streamlit/secrets.toml`, caches (`__pycache__/`, `catboost_info/`),
+     and >100 MB non-runtime binaries (`mandi_prices_all_years.parquet` at
+     168.87 MB, plus unused Random Forest `.joblib` files at 79.98 MB & 67.31 MB).
+   - Fix Applied: Added root `.gitignore` excluding:
+     * SQLite DBs & sidecars: `data/*.db`, `data/*.db-wal`, `data/*.db-shm`,
+       `data/*.db-journal`, `data/*.sqlite*`
+     * Python caches & temp files: `__pycache__/`, `*.py[cod]`,
+       `.pytest_cache/`, `*.tmp`, `*.temp`, `*.bak`
+     * Secrets & environments: `.env`, `.env.*`, `.streamlit/secrets.toml`,
+       `*.pem`, `*.key`, `.venv/`, `venv/`, `env/`
+     * Training logs & raw/unused datasets: `catboost_info/`, `*.log`,
+       `datasets/raw/`, `datasets/processed/mandi_prices_all_years.parquet`,
+       `datasets/processed/crop_yield_cleaned.csv`,
+       `datasets/reports/crop_yield_excluded_records.csv`
+     * Unused candidate models & non-runtime splits:
+       `ml_training/saved_models/*random_forest*.joblib`,
+       `*catboost*.joblib`, `*decision_tree*.joblib`, `*ridge*.joblib`,
+       `price_xgboost_regressor.joblib`, `yield_lightgbm_regressor.joblib`,
+       `price_feature_imputer.joblib`, plus `ml_training/features/crop_*_{val,test,zero_cases,yield_train}.parquet`
+   - Preservation & Git History Rule: Zero files were deleted or moved, and no
+     Git history/index rewrites were performed.
+
+--------------------------------------------------------------------------------
+3. TESTS EXECUTED & ACTUAL RESULTS
+--------------------------------------------------------------------------------
+A. Phase 5 Step 2 High-Severity Security Test Suite
+   Command: python scripts/test_phase5_high_security.py
+   Result:  5/5 PASSED, 0 FAILED (exit code 0)
+     [PASS] 1. SEC-HIGH-01: Yield custom HTML/XSS inputs escaped in result card
+               (raw_img=False, raw_script=False, escaped_ok=True)
+     [PASS] 2. SEC-HIGH-01: Price custom HTML/XSS inputs escaped in result card
+               (raw_leaked=False, escaped_present=True)
+     [PASS] 3. SEC-HIGH-01: Untrusted SQLite-backed activity rows escaped on Dashboard
+               (raw_db_xss=False, escaped_db_ok=True)
+     [PASS] 4. Regression: Normal locations, UI markup & model outputs preserved
+               (norm_yield_ok=True, norm_dash_ok=True)
+     [PASS] 5. CFG-HIGH-01: .gitignore coverage & required runtime artifact preservation
+               (missed_ignores=[], wrongly_ignored=[], missing_on_disk=[], artifacts_ok=True)
+
+B. Phase 4 Final End-to-End Regression Suite (Post-Security-Fix)
+   Command: python scripts/test_phase4_final_e2e.py
+   Result:  10/10 PASSED, 0 FAILED (exit code 0)
+
+--------------------------------------------------------------------------------
+4. DEPLOYMENT ARTIFACTS INVENTORY (REQUIRED VS. EXCLUDED)
+--------------------------------------------------------------------------------
+Required for Running Application (Tracked / Preserved):
+  - Application & UI code: `app.py`, `pages/*.py`, `services/*.py`,
+    `components/*.py`, `utils/*.py`, `assets/**/*`, `.streamlit/config.toml`,
+    `requirements.txt`
+  - Selected Production Models & Inference Lookups (~5.36 MB total):
+    * `ml_training/saved_models/yield_xgboost_regressor.joblib` (3.08 MB)
+    * `ml_training/saved_models/price_lightgbm_regressor.joblib` (1.68 MB)
+    * `ml_training/saved_models/yield_categorical_encoders.json` (0.03 MB)
+    * `ml_training/saved_models/price_categorical_encoders.json` (0.28 MB)
+    * `ml_training/saved_models/yield_district_area_baseline.parquet` (0.09 MB)
+    * `ml_training/saved_models/price_district_season_fallback.parquet` (0.20 MB)
+  - Runtime Price UI Metadata Source (`services/prediction_engine.py:319`):
+    * `ml_training/features/crop_price_train.parquet` (61.41 MB)
+  - Feature Pipeline & Evaluation JSONs:
+    * `ml_training/features/crop_yield_feature_pipeline.json`
+    * `ml_training/features/crop_price_feature_pipeline.json`
+    * `ml_training/results/*.json`
+  - Processed Runtime Datasets:
+    * `datasets/processed/mandi_prices_selected_crops.parquet` (34.66 MB)
+    * `datasets/processed/crop_yield_cleaned.parquet` (1.38 MB)
+  - Note: `data/prediction_history.db` is created automatically at runtime by
+    `services/history_service.init_history_db()` and is excluded from Git.
+
+Excluded from Git (Raw / Redundant / Training-Only / Runtime State):
+  - `data/*.db*`, `datasets/raw/`, `datasets/processed/mandi_prices_all_years.parquet`
+    (168.87 MB), `datasets/processed/crop_yield_cleaned.csv`,
+    `datasets/reports/crop_yield_excluded_records.csv`, unused candidate `.joblib`
+    models (e.g. `price_random_forest_regressor.joblib`, `yield_random_forest_regressor.joblib`,
+    CatBoost/CART/Ridge/non-selected XGBoost/LightGBM), non-runtime feature
+    splits, `.env*`, `.streamlit/secrets.toml`, `catboost_info/`, `__pycache__/`.
+
+--------------------------------------------------------------------------------
+5. REMAINING RISKS & DEFERRED FINDINGS
+--------------------------------------------------------------------------------
+Medium & Low Findings Intentionally Deferred (Outside Step 2 Scope):
+  - [MEDIUM] SEC-MED-01: `joblib.load()` pickle deserialization lacks SHA-256
+    checksum manifest verification / native JSON/text model loading.
+  - [MEDIUM] SEC-MED-02: CSV formula injection sanitization (`=`, `+`, `-`, `@`)
+    for downloaded CSV exports (`pages/p6_history.py`, `pages/p7_reports.py`).
+  - [MEDIUM] DEP-MED-01: Unpinned `>=` upper bounds / lockfile in `requirements.txt`.
+  - [MEDIUM] DEP-MED-02: 50 deprecated `use_container_width=True` calls in UI.
+  - [LOW] SEC-LOW-01/02, CFG-LOW-01/02, DEP-LOW-01 (path disclosure in `st.error`,
+    `max_chars` limits, `.streamlit/config.toml` `[client]` hardening, session
+    test-override gating, `pip-audit` offline status).
+
+Git Index Operational Note:
+  - Read-only check (`git ls-files -c --ignored --exclude-standard`) detected
+    26 previously tracked `__pycache__/*.pyc` files in the existing Git index
+    (no `.db`, `.env`, or large binary files were previously tracked). Because
+    Git history/index was intentionally left unmodified, those cached `.pyc`
+    entries remain tracked until manually untracked prior to commit (e.g., via
+    `git rm -r --cached __pycache__ */__pycache__`).
+
+================================================================================
+END OF PHASE 5 STEP 2 HIGH-SEVERITY SECURITY FIXES REPORT
+================================================================================

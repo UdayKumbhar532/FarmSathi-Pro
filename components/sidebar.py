@@ -16,7 +16,7 @@ NAV_ITEMS = [
     ("ℹ️", "About Project",         "About_Project"),
 ]
 
-APP_VERSION = "v1.2.0 · Phase 1 (Frontend)"
+APP_VERSION = "v4.0.0 · Phase 4 Integrated"
 
 
 def render_sidebar() -> None:
@@ -62,7 +62,7 @@ def render_sidebar() -> None:
                 button_label,
                 key=f"nav_{key}",
                 type="primary" if is_active else "secondary",
-                use_container_width=True,
+                width="stretch",
             ):
                 if not is_active:
                     st.session_state["current_page"] = key

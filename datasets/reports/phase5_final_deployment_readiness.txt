@@ -1,0 +1,226 @@
+================================================================================
+FARMSATHI PRO: PHASE 5, STEP 5 — FINAL DEPLOYMENT READINESS AUDIT
+================================================================================
+Audit Date: December 2, 2026
+Workspace: c:\Users\udayr\FarmSathi pro
+Deliverable: datasets/reports/phase5_final_deployment_readiness.txt
+Final Verdict: READY WITH LIMITATIONS
+
+--------------------------------------------------------------------------------
+1. CLEAN ENVIRONMENT SETUP RESULTS
+--------------------------------------------------------------------------------
+Isolated Environment Created:
+  - Path: `C:\Users\udayr\AppData\Local\Temp\farmsathi_clean_venv` (Python 3.13.7,
+    created without `--system-site-packages`, zero global packages inherited)
+  - Installation Command:
+    `C:\Users\udayr\AppData\Local\Temp\farmsathi_clean_venv\Scripts\python.exe -m pip install -r requirements.txt -c constraints.txt`
+  - Result: Exit code 0 (43 runtime + transitive packages installed cleanly)
+  - Required Runtime Imports Verified (`import streamlit, pandas, numpy, plotly,
+    sklearn, xgboost, lightgbm, joblib, pyarrow, services, components, utils`):
+    Exit code 0:
+      streamlit 1.67.0 | pandas 3.1.1 | numpy 2.5.4 | plotly 7.2.0 |
+      scikit-learn 1.9.1 | xgboost 3.4.1 | lightgbm 4.7.0 | joblib 1.6.0 |
+      pyarrow 26.0.1
+  - Runtime Separation Confirmed: `catboost`, `statsmodels`, `psutil`, and
+    `pip-audit` were NOT installed in the clean venv and were not needed.
+
+--------------------------------------------------------------------------------
+2. DEPENDENCY AND VULNERABILITY AUDIT
+--------------------------------------------------------------------------------
+Clean Virtual Environment Checks:
+  - `C:\Users\udayr\AppData\Local\Temp\farmsathi_clean_venv\Scripts\python.exe -m pip check`
+    -> Exit code 0: "No broken requirements found."
+  - `pip-audit -r C:\Users\udayr\AppData\Local\Temp\clean_venv_freeze.txt`
+    (auditing all 43 exact frozen packages installed in the clean runtime venv)
+    -> Exit code 0: "No known vulnerabilities found"
+  - `pip-audit -r requirements.txt`
+    -> Exit code 0: "No known vulnerabilities found"
+
+Development Host Reference Check (`pip-audit --local` on shared Windows host):
+  - Exit code 1: Reported 15 advisories solely in 2 non-app host packages
+    (`pip 25.2` and `pypdf 6.21.3`), neither of which is in `requirements.txt`,
+    `requirements-dev.txt`, `constraints.txt`, or the clean runtime venv.
+    (Clean venv pip binary notice: `pip 25.2 -> 26.3` upgrade available.)
+
+--------------------------------------------------------------------------------
+3. APPLICATION STARTUP RESULTS
+--------------------------------------------------------------------------------
+Headless Production-Style Startup Verification (Clean Venv):
+  - First attempt with read-only user home (`C:\Users\udayr\.streamlit\credentials.toml`
+    inaccessible): Streamlit failed to read/delete `credentials.toml`
+    (`PermissionError`) and waited on the interactive `Email:` onboarding prompt.
+  - Verification with writable `HOME`/`USERPROFILE` (`st_home`) and closed stdin:
+    Command: `streamlit run app.py --server.port 8511 --server.address 127.0.0.1 --server.headless true`
+    * Startup Log: `Uvicorn server started on 127.0.0.1:8511` (zero errors,
+      zero `use_container_width` warnings, zero `enableCORS` warnings)
+    * Health Endpoint (`http://127.0.0.1:8511/_stcore/health`, direct loopback):
+      `ok`
+    * Root App Page (`http://127.0.0.1:8511/`): HTTP `200` (7,863 bytes)
+  - Hardcoded Developer Path Scan across `app.py`, `pages/*.py`, `services/*.py`,
+    `components/*.py`, `utils/*.py`: Zero matches for `udayr`, `C:\\`, `/Users/`,
+    or `/home/`.
+
+--------------------------------------------------------------------------------
+4. ROUTE VERIFICATION (ALL 8 APPLICATION ROUTES IN CLEAN VENV)
+--------------------------------------------------------------------------------
+All 8 Streamlit sidebar routes loaded and functioned with zero unhandled
+exceptions inside the clean isolated virtual environment (verified via
+`test_phase4_final_e2e.py`, `test_phase4_market/dashboard/analytics/history/reports`):
+  1. `Dashboard`             (`pages/p1_dashboard.py`)  -> PASS
+  2. `Crop_Yield_Prediction` (`pages/p2_yield.py`)      -> PASS
+  3. `Crop_Price_Prediction` (`pages/p3_price.py`)      -> PASS
+  4. `Market_Insights`       (`pages/p4_market.py`)     -> PASS
+  5. `Model_Analytics`       (`pages/p5_analytics.py`)  -> PASS
+  6. `Prediction_History`    (`pages/p6_history.py`)    -> PASS
+  7. `Reports`               (`pages/p7_reports.py`)    -> PASS
+  8. `About_Project`         (`pages/p8_about.py`)      -> PASS
+
+--------------------------------------------------------------------------------
+5. MODEL AND DATASET VERIFICATION
+--------------------------------------------------------------------------------
+Required Runtime Model & Metadata Artifacts (Verified Present & Readable):
+  - `ml_training/saved_models/yield_xgboost_regressor.joblib` (3.08 MB)
+    SHA-256: `8cb05ee5b3aa936315e4b2cb583b4118bed9f658ba2bce37893dfb600d0c2b5e`
+  - `ml_training/saved_models/price_lightgbm_regressor.joblib` (1.68 MB)
+    SHA-256: `64341c75182767ca30ce3ef3410c1183c19653c0263f69a15eeab0b3cfa8196d`
+  - `ml_training/saved_models/model_artifact_hashes.json` (static manifest)
+  - `ml_training/saved_models/yield_categorical_encoders.json` (0.03 MB)
+  - `ml_training/saved_models/price_categorical_encoders.json` (0.28 MB)
+  - `ml_training/saved_models/yield_district_area_baseline.parquet` (0.09 MB)
+  - `ml_training/saved_models/price_district_season_fallback.parquet` (0.20 MB)
+  - `ml_training/features/crop_price_train.parquet` (61.41 MB — Price UI metadata)
+  - `ml_training/features/crop_yield_feature_pipeline.json`
+  - `ml_training/features/crop_price_feature_pipeline.json`
+  - `ml_training/results/*.json` (5 evaluation/baseline/audit JSON files)
+
+Required Processed Datasets:
+  - `datasets/processed/mandi_prices_selected_crops.parquet` (34.66 MB, 3,157,735 rows)
+  - `datasets/processed/crop_yield_cleaned.parquet` (1.38 MB)
+
+Safety & Integrity Checks Confirmed in Clean Venv:
+  - Valid models pass `verify_model_artifact_hash()` and produce real XGBoost
+    Yield and LightGBM Price predictions (`y=3.0966 MT/ha`, `p=1667.67 Rs/qtl`).
+  - Tampered/corrupted `.joblib` files raise `ModelIntegrityError` BEFORE
+    `joblib.load()` (`load_calls=0`).
+  - Missing model/dataset files fail safely with path-redacted UI `st.error()`.
+  - Runtime does NOT depend on unused training/raw artifacts (`datasets/raw/`,
+    `mandi_prices_all_years.parquet`, or non-selected `.joblib` models).
+  - Zero sample or mock prediction logic remains.
+
+--------------------------------------------------------------------------------
+6. DATABASE AND PERSISTENCE VERIFICATION
+--------------------------------------------------------------------------------
+  - Configured Production DB Path: `data/prediction_history.db` (relative to
+    project root via `services/history_service.py::DEFAULT_DB_PATH`; created
+    automatically by `init_history_db()` if missing).
+  - Existing History Preservation: `data/prediction_history.db` contained 8 prior
+    rows before this audit and still contains exact 8 rows after all clean-venv
+    tests (zero records modified or deleted).
+  - Isolated Temp DB Tests (Clean Venv):
+    * Auto-creation on empty DB, insert/read/clear, rerun deduplication,
+      corrupted SQLite handling, and cross-restart `AppTest` persistence all
+      passed (`test_phase4_final_e2e.py` -> 10/10 PASS in clean venv).
+
+--------------------------------------------------------------------------------
+7. REGRESSION BATTERY RESULTS (CLEAN VENV VS. DEV ENVIRONMENT)
+--------------------------------------------------------------------------------
+A. Executed in Clean Isolated Runtime Venv (`farmsathi_clean_venv`):
+   10/11 suites PASSED (`exit 0`); 1 suite (`test_phase5_medium_remediation.py`)
+   passed 5/6 checks and exited 1 ONLY on dev-constraint lookup:
+   - `scripts/test_phase5_low_remediation.py`      -> exit 0 (PASS)
+   - `scripts/test_phase5_high_security.py`        -> exit 0 (PASS)
+   - `scripts/test_phase4_final_e2e.py`            -> exit 0 (PASS)
+   - `scripts/verify_phase4_step3.py` (isolated DB)-> exit 0 (PASS)
+   - `scripts/test_history_dashboard_services.py`  -> exit 0 (PASS)
+   - `scripts/test_p1_dashboard_integration.py`    -> exit 0 (PASS)
+   - `scripts/test_p6_history_integration.py`      -> exit 0 (PASS)
+   - `scripts/test_p5_analytics_integration.py`    -> exit 0 (PASS)
+   - `scripts/test_p7_reports_integration.py`      -> exit 0 (PASS)
+   - `scripts/test_p4_market_integration.py`       -> exit 0 (PASS)
+   - `scripts/test_phase5_medium_remediation.py`   -> exit 1 (5/6 PASS; Test 5
+     failed `PackageNotFoundError: catboost` because dev-only packages in
+     `constraints.txt` are intentionally omitted from `requirements.txt`)
+
+B. Executed in Development Environment (Step 4 Post-Final-Edit):
+   - All 11/11 suites passed (`OVERALL_RC: 0`), including `test_phase5_medium_remediation.py`
+     (6/6 PASS) where `catboost`, `psutil`, and `pip-audit` are installed.
+
+C. Tests That Could Not Be Run:
+   - None (all 11 suites ran directly; `verify_phase4_step3.py` was invoked via
+     `runpy` with monkeypatched `DEFAULT_DB_PATH` inside a temporary directory
+     to prevent writing test rows into `data/prediction_history.db`).
+
+--------------------------------------------------------------------------------
+8. GIT, ARTIFACT & DEPLOYMENT CONFIGURATION REVIEW
+--------------------------------------------------------------------------------
+Deployment Config Files Inspected:
+  - `requirements.txt` (9 bounded direct runtime deps)
+  - `constraints.txt` (exact pinned runtime + dev versions)
+  - `requirements-dev.txt` (dev/training/audit packages)
+  - `.gitignore` (excludes `data/*.db*`, `.env*`, `.streamlit/secrets.toml`,
+    `__pycache__/`, `catboost_info/`, `datasets/raw/`, non-runtime datasets &
+    unused `.joblib` candidates; preserves all runtime-required files)
+  - `.streamlit/config.toml` (`showErrorDetails = "none"`, `toolbarMode = "viewer"`,
+    `enableCORS = true`, `enableXsrfProtection = true`, `maxUploadSize = 5`,
+    `headless = true`, `gatherUsageStats = false`)
+  - `ml_training/saved_models/model_artifact_hashes.json` (static SHA-256 checks)
+  - Secrets: Zero secrets/credentials stored in repo or required at runtime.
+  - Required Environment Variables: None mandatory (`FARMSATHI_TEST_MODE` MUST
+    remain unset or `0` in production so `session_state` path overrides stay disabled).
+
+Files Larger Than 100 MB (1 file — excluded by `.gitignore`):
+  - `datasets/processed/mandi_prices_all_years.parquet` (168.87 MB) — unused at
+    runtime and excluded by `.gitignore`.
+
+Files 50–100 MB (4 files):
+  - `ml_training/saved_models/price_random_forest_regressor.joblib` (79.98 MB) — ignored
+  - `datasets/raw/mandi_daily_2025.parquet` (68.53 MB) — ignored
+  - `ml_training/saved_models/yield_random_forest_regressor.joblib` (67.31 MB) — ignored
+  - `ml_training/features/crop_price_train.parquet` (61.41 MB) — REQUIRED at runtime
+    and preserved by `.gitignore` (under 100 MB GitHub cap, >50 MB advisory).
+
+Git Index Status (`git status --short` / `git check-ignore`):
+  - All required runtime artifacts remain unignored by `.gitignore`.
+  - Modified (`M`) and untracked (`??`) files (`services/`, `ml_training/`,
+    processed `.parquet` files, `.gitignore`, `constraints.txt`, `requirements-dev.txt`)
+    are currently uncommitted in the local workspace.
+  - 26 previously tracked `__pycache__/*.pyc` files remain in the Git index
+    despite `.gitignore` matching them, as Git history/index was untouched.
+
+--------------------------------------------------------------------------------
+9. REMAINING RISKS, MANUAL DEPLOYMENT STEPS & FINAL VERDICT
+--------------------------------------------------------------------------------
+Manual Pre-Deployment Checklist Required by Maintainer:
+  1. Stage and commit untracked runtime modules, configs, required `.parquet`/
+     `.json`/`.joblib` artifacts, `.gitignore`, and `constraints.txt`; untrack
+     pre-existing `__pycache__/*.pyc` files (`git rm -r --cached`).
+  2. Configure Git LFS or external object storage if avoiding >50 MB files
+     (`ml_training/features/crop_price_train.parquet`, 61.41 MB) in Git history.
+  3. Ensure the deployment container/host provides a writable `$HOME` directory
+     (or pre-seeded `~/.streamlit/credentials.toml` with `email = ""`) so
+     headless Streamlit startup does not fall back to the first-run email prompt.
+  4. Leave `FARMSATHI_TEST_MODE` unset in production and install runtime packages
+     via `pip install -r requirements.txt -c constraints.txt` (optionally upgrade
+     `pip` inside the runtime container/venv to `26.3+`).
+  5. Keep `data/` writable for SQLite persistence (`data/prediction_history.db`)
+     and `logs/` writable for diagnostic logs (`logs/farmsathi.log`), and protect
+     `ml_training/saved_models/` as read-only at runtime.
+
+Remaining Known Limitations:
+  - Dataset coverage gaps (Agmarknet `2015, 2020, 2025, partial 2026` through
+    `2026-04-20`; `Rice` absent in `2026`; no arrival tonnage column).
+  - Pickle/joblib trust boundary relies on read-only protection of both `.joblib`
+    models and `model_artifact_hashes.json`.
+  - Yield page soil/weather advisory fields do not alter XGBoost outputs, and
+    summary SQLite history stores yield (`MT/ha`) without cultivated area (`ha`).
+
+FINAL VERDICT: READY WITH LIMITATIONS
+All runtime security controls, clean-venv dependencies, headless startup, all
+8 application routes, ML model integrity checks, datasets, and SQLite
+persistence passed verification. Deployment should proceed after completing the
+manual Git commit/cleanup, writable `$HOME`/credentials setup, and `61.41 MB`
+artifact handling steps listed above.
+
+================================================================================
+END OF PHASE 5 STEP 5 FINAL DEPLOYMENT READINESS AUDIT
+================================================================================

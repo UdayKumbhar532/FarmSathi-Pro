@@ -1,0 +1,148 @@
+================================================================================
+      FARMSATHI PRO: PHASE 3 — STEP 1 BASELINE MODEL EVALUATION REPORT
+================================================================================
+Scope: Empirical Verification & Non-Parametric Benchmark Model Execution
+Pipelines Evaluated:
+  1. Crop Yield Baseline (Hierarchical Training Median with 4-Tier Fallback)
+  2. Crop Price Baselines (Persistence / Lag-1 & Previous 14-Day Rolling Average)
+================================================================================
+
+1. EXECUTIVE SUMMARY & REPRODUCIBILITY ARTIFACTS
+--------------------------------------------------------------------------------
+Two completely decoupled, leak-free baseline pipelines have been constructed, executed,
+and evaluated strictly against out-of-time validation and future holdout test sets.
+
+Generated Implementation Scripts & Artifacts:
+  - ml_training/baselines/crop_yield_baseline.py  (Hierarchical Median Baseline Engine)
+  - ml_training/baselines/crop_price_baseline.py  (Persistence & 14-Day Rolling Baseline Engine)
+  - ml_training/results/crop_yield_baseline_metrics.json  (Serialized Yield Baseline Results)
+  - ml_training/results/crop_price_baseline_metrics.json  (Serialized Price Baseline Results)
+  - datasets/reports/phase3_baseline_evaluation.txt       (Comprehensive Technical Report)
+
+Key High-Level Takeaways:
+  * Crop Yield Baseline: The Hierarchical Median achieves R^2 = 0.8192 on Validation (2012-2013)
+    and R^2 = 0.7846 on Holdout Test (2014) with an MAE of 1.14 MT/ha. Over 96.7% of test cases are
+    resolved at Level 1 (District+Crop), proving strong geographic continuity in historical yield densities.
+  * Crop Price Baselines: Persistence (Lag-1) achieves R^2 = 0.9491 on Validation and R^2 = 0.9686 on
+    Test with WAPE of 5.71%. Coverage reaches 96.6% in validation and 89.4% in test within strict
+    (State, District, Market, Commodity, Variety, Grade, Year) grouping boundaries.
+
+2. PIPELINE 1: CROP YIELD BASELINE (HIERARCHICAL MEDIAN)
+--------------------------------------------------------------------------------
+2.1 METHODOLOGY & EXPERIMENTAL SETUP
+  * Dataset: datasets/processed/crop_yield_cleaned.parquet (65,866 rows)
+  * Target Variable: Crop_Yield_MT_per_Hectare (in natural Metric Tonnes per Hectare)
+  * Split Protocol (Strictly Temporal):
+    - Training Set   : Crop_Year <= 2011 (1997-2011) -> 55,216 positive records
+    - Validation Set : Crop_Year in [2012, 2013]     -> 7,306 positive records
+    - Test Set       : Crop_Year == 2014             -> 3,114 positive records
+    (Note: Exactly 1 record in 2014 was zero-production and excluded from positive-yield regression).
+  * Feature Exclusion Rule: Production_Raw, Production_MT, Production_Unit, and target-derived flags
+    were strictly excluded from input features.
+  * Fallback Hierarchy (Computed on Training Data Only):
+    - Level 1: District + Crop Median (4,049 empirical combinations)
+    - Level 2: State + Crop Median (217 empirical combinations)
+    - Level 3: National + Crop Median (9 commodities)
+    - Level 4: Global Training Median (1.7544 MT/ha)
+
+2.2 EVALUATION METRICS (NATURAL UNITS: MT/ha)
+  Metric                    | Validation (2012-2013)    | Test Holdout (2014)      
+  --------------------------+---------------------------+--------------------------
+  Sample Count              | 7,306                     | 3,114                    
+  Mean Absolute Error (MAE) | 1.2383                    | 1.1419                   
+  Root Mean Squared Error   | 2.6561                    | 2.7743                   
+  Coefficient of Det. (R^2) | 0.8192                    | 0.7846                   
+
+2.3 FALLBACK RESOLUTION COVERAGE BREAKDOWN
+  A. Validation Set (2012-2013, 7,306 positive rows):
+     * Level 1: District+Crop    : 7,138 records (97.70%)
+     * Level 2: State+Crop       :   152 records ( 2.08%)
+     * Level 3: National+Crop    :    16 records ( 0.22%)
+     * Level 4: Global Median    :     0 records ( 0.00%)
+
+  B. Test Holdout Set (2014, 3,114 positive rows):
+     * Level 1: District+Crop    : 3,012 records (96.72%)
+     * Level 2: State+Crop       :    95 records ( 3.05%)
+     * Level 3: National+Crop    :     7 records ( 0.22%)
+     * Level 4: Global Median    :     0 records ( 0.00%)
+
+2.4 INSIGHTS & BENCHMARK THRESHOLD FOR ADVANCED ML
+  - The district-crop median explains ~78.5% of variance on future holdout test data. This establishes a high
+    empirical baseline: any trained Machine Learning model (Random Forest, XGBoost, LightGBM, CatBoost)
+    must achieve R^2 > 0.7846 and MAE < 1.1419 MT/ha on the 2014 holdout set to justify deployment.
+
+3. PIPELINE 2: CROP PRICE BASELINES (PERSISTENCE & 14-DAY ROLLING)
+--------------------------------------------------------------------------------
+3.1 METHODOLOGY & EXPERIMENTAL SETUP
+  * Dataset: datasets/processed/mandi_prices_selected_crops.parquet (3,157,735 rows)
+  * Target Variable: Modal_Price (in natural Rupees per Quintal)
+  * Split Protocol (Strictly Chronological):
+    - Training Set   : Arrival_Date <= 2025-08-31        -> 2,854,561 records
+    - Validation Set : 2025-09-01 to 2025-12-31 (Kharif) -> 200,206 records
+    - Test Set       : 2026-01-01 to 2026-04-20 (Future) -> 102,968 records
+  * Primary Grouping Key: State, District, Market, Commodity, Variety, Grade, Year.
+    - Grouping includes Year, strictly preventing rolling windows from crossing multi-year gaps (2015, 2020, 2025).
+    - Grouping includes Variety and Grade, strictly preventing price cross-contamination between different crop grades.
+  * Strict Leakage Prevention (.shift(1)):
+    - Baseline A (Persistence): Pred_t = Modal_Price_{t-1} (previous observed quote in that series).
+    - Baseline B (14-Day Rolling): Pred_t = Rolling('14D', closed='left').mean() (mean of quotes strictly in [t-14D, t-1D]).
+
+3.2 EVALUATION METRICS & HISTORICAL COVERAGE
+  A. VALIDATION SET (2025-09-01 to 2025-12-31, 200,206 total records):
+     * Baseline A: Persistence (Previous Observed Price)
+       - Covered Records : 193,417 / 200,206 (96.61%)
+       - MAE             : Rs. 130.26 / Quintal
+       - RMSE            : Rs. 318.53 / Quintal
+       - R^2             : 0.9491
+       - WAPE            : 5.12%
+     * Baseline B: 14-Calendar-Day Rolling Average
+       - Covered Records : 188,062 / 200,206 (93.93%)
+       - MAE             : Rs. 164.25 / Quintal
+       - RMSE            : Rs. 338.81 / Quintal
+       - R^2             : 0.9419
+       - WAPE            : 6.47%
+
+  B. TEST HOLDOUT SET (2026-01-01 to 2026-04-20, 102,968 total records):
+     * Baseline A: Persistence (Previous Observed Price)
+       - Covered Records : 92,028 / 102,968 (89.38%)
+       - MAE             : Rs. 154.52 / Quintal
+       - RMSE            : Rs. 333.39 / Quintal
+       - R^2             : 0.9686
+       - WAPE            : 5.71%
+     * Baseline B: 14-Calendar-Day Rolling Average
+       - Covered Records : 86,094 / 102,968 (83.61%)
+       - MAE             : Rs. 167.43 / Quintal
+       - RMSE            : Rs. 320.04 / Quintal
+       - R^2             : 0.9708
+       - WAPE            : 6.19%
+
+3.3 COVERAGE ANALYSIS & UNCOVERED RECORDS CONTEXT
+  - In the Test Set (2026), Persistence covers 89.38% (92,028 rows) and 14-Day Rolling covers 83.61% (86,094 rows).
+  - Uncovered Records (10.62% in persistence, 16.39% in rolling) represent the first trading session of a given
+    variety-grade in 2026 (e.g. early January arrivals), or sporadic markets where arrivals occur less frequently than
+    once every 14 calendar days.
+  - Key Machine Learning Opportunity: Supervised ML models (LightGBM/CatBoost) will bridge this coverage gap by learning
+    cross-sectional market-state relationships, regional demand proxies, and seasonal cycles to generate predictions even
+    when recent intra-series quotes are absent.
+
+4. BENCHMARK COMPARISON & SUCCESS CRITERIA FOR ADVANCED ML
+--------------------------------------------------------------------------------
+The baseline metrics define clear quantitative performance hurdles for Phase 3 Step 2 (Model Training):
+
+  Target Pipeline 1: Crop Yield Models (Trained on 1997-2011)
+  - Baseline Hurdle (Test Set 2014): MAE = 1.1419 MT/ha, RMSE = 2.7743 MT/ha, R^2 = 0.7846
+  - Target Success Goal: R^2 > 0.8200, MAE < 1.0000 MT/ha.
+
+  Target Pipeline 2: Crop Price Models (Trained on up to 2025-08-31)
+  - Baseline Hurdle (Test Set 2026, Covered Cohort): MAE = Rs. 154.52/Qtl, WAPE = 5.71%, R^2 = 0.9686
+  - Target Success Goal: Maintain WAPE <= 5.50% while achieving 100% test coverage across all 102,968 test records.
+
+5. SUMMARY OF ERRORS, BOUNDARIES & SCRIPT REPRODUCIBILITY
+--------------------------------------------------------------------------------
+  1. Reproducibility: Both pipelines run deterministically from scripts in ml_training/baselines/ and produce
+     exact serialized JSON metrics in ml_training/results/.
+  2. Non-Destructive Invariance: Original raw CSVs and processed Parquet datasets remain 100% unaltered.
+  3. Data Leakage Audit: Zero contemporaneous target features or future dates were utilized.
+================================================================================
+PHASE 3 — STEP 1 BASELINE BENCHMARKING CERTIFICATION: COMPLETED & VERIFIED
+================================================================================

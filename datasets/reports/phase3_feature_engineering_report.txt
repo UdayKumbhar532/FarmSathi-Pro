@@ -1,0 +1,140 @@
+================================================================================
+      FARMSATHI PRO: PHASE 3 STEP 2 — LEAKAGE-FREE FEATURE ENGINEERING REPORT
+================================================================================
+Scope: Modular Feature Pipeline Execution, Data Type Audits, & Leakage Verification
+Datasets Prepared: 1) Crop Yield Pipeline  |  2) Crop Price Pipeline
+Artifacts Saved to: ml_training/features/
+================================================================================
+
+1. EXECUTIVE SUMMARY & ARTIFACT REGISTRY
+--------------------------------------------------------------------------------
+Feature engineering has been executed independently for both pipelines without target leakage,
+strictly respecting temporal boundaries and fitting all transformers on training data only.
+
+Generated Datasets & Pipelines:
+  * Crop Yield Features:
+    - ml_training/features/crop_yield_train.parquet      (55,216 rows, 16 cols)
+    - ml_training/features/crop_yield_val.parquet        (7,306 rows, 16 cols)
+    - ml_training/features/crop_yield_test.parquet       (3,114 rows, 16 cols)
+    - ml_training/features/crop_yield_zero_cases.parquet  (230 rows, 9 cols)
+    - ml_training/features/crop_yield_feature_pipeline.json (Feature definitions & mappings)
+  * Crop Price Features:
+    - ml_training/features/crop_price_train.parquet      (2,854,561 rows, 32 cols)
+    - ml_training/features/crop_price_val.parquet        (200,206 rows, 32 cols)
+    - ml_training/features/crop_price_test.parquet       (102,968 rows, 32 cols)
+    - ml_training/features/crop_price_feature_pipeline.json (Feature definitions & metadata)
+
+2. PIPELINE 1: CROP YIELD FEATURE ENGINEERING AUDIT
+--------------------------------------------------------------------------------
+2.1 DATASET SCOPE & TEMPORAL SPLIT RECONCILIATION
+  * Positive-Yield Scope : Models are explicitly scoped to predict expected conditional harvest productivity
+    (Yield > 0 MT/ha). The 230 empirical zero-yield records are preserved in crop_yield_zero_cases.parquet.
+  * Training Set (1997-2011)   : 55,216 rows (100% positive yields, 84.12% of data)
+  * Validation Set (2012-2013) : 7,306 rows (100% positive yields, 11.13% of data)
+  * Holdout Test (2014)        : 3,114 rows (100% positive yields, 4.74% of data)
+  * Zero-Yield Edge Cases      : 230 rows (Tomato: 93, other crops: 137)
+  * Total Reconciled           : 65,866 rows (matches 65,866 clean dataset exactly)
+
+2.2 FEATURE DICTIONARY, DATA TYPES & MISSING VALUES
+  Feature Name           | Data Type    | Train Nulls  | Val Nulls  | Test Nulls | Role / Derivation
+  -----------------------+--------------+--------------+------------+------------+------------------------------------
+  State                  | str          | 0            | 0          | 0          | Raw Categorical Feature
+  District               | str          | 0            | 0          | 0          | Raw Categorical Feature
+  Season                 | str          | 0            | 0          | 0          | Raw Categorical Feature
+  Crop                   | str          | 0            | 0          | 0          | Raw Categorical Feature
+  Crop_Group             | str          | 0            | 0          | 0          | Raw Categorical Feature
+  State_Code             | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  District_Code          | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  Season_Code            | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  Crop_Code              | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  Crop_Group_Code        | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  Is_Vegetable_Group     | bool         | 0            | 0          | 0          | Boolean (Potato, Onion, Tomato)
+  Crop_Year              | int64        | 0            | 0          | 0          | Raw Categorical Feature
+  Trend_Index            | int64        | 0            | 0          | 0          | Crop_Year - 1997 (Tech index)
+  Area_Hectares          | float64      | 0            | 0          | 0          | Gross District Acreage
+  Area_Hectares_Log      | float64      | 0            | 0          | 0          | log1p(Area_Hectares)
+  Crop_Yield_MT_per_Hectare | float64      | 0            | 0          | 0          | TARGET (Continuous MT/ha)
+
+2.3 STRICT LEAKAGE PREVENTION & VERIFICATION
+  [PASS] Target Exclusions: Production_Raw, Production_MT, Production_Unit, Is_Zero_Production,
+         and Yield_Anomaly_Flag were completely excluded from the feature matrix.
+  [PASS] No Synthetic Data: Zero artificial weather, soil chemistry (NPK), or fertilizer estimates were introduced.
+  [PASS] Target Independence: Zero input features were constructed using Crop_Yield_MT_per_Hectare.
+  [PASS] Training-Only Transformers: Categorical encodings were strictly fit on 1997-2011 data.
+         Unseen districts (1.78% in validation, 2.70% in test) are mapped safely to -1.
+
+3. PIPELINE 2: CROP PRICE FEATURE ENGINEERING AUDIT
+--------------------------------------------------------------------------------
+3.1 DATASET SCOPE & CHRONOLOGICAL SPLIT RECONCILIATION
+  * Training Set   (<= 2025-08-31)          : 2,854,561 rows (90.40%)
+  * Validation Set (2025-09-01 to 2025-12-31): 200,206 rows (Kharif arrival peak)
+  * Holdout Test   (2026-01-01 to 2026-04-20): 102,968 rows (Future holdout window)
+  * Total Reconciled                         : 3,157,735 rows (matches 3,157,735 exactly)
+
+3.2 FEATURE DICTIONARY, DATA TYPES & MISSING VALUES
+  Feature Name             | Data Type    | Train Nulls  | Val Nulls  | Test Nulls | Role / Derivation
+  -------------------------+--------------+--------------+------------+------------+------------------------------------
+  State                    | str          | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  District                 | str          | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  Market                   | str          | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  Commodity                | str          | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  Variety                  | str          | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  Grade                    | str          | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  Season                   | str          | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  State_Code               | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  District_Code            | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  Market_Code              | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  Commodity_Code           | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  Variety_Code             | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  Grade_Code               | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  Season_Code              | int64        | 0            | 0          | 0          | Integer Encoding (-1 for unseen)
+  Year                     | int32        | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  Month                    | int32        | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  Day                      | int32        | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  DayOfWeek                | int32        | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  DayOfYear                | int32        | 0            | 0          | 0          | Base Feature / Calendar Identifier
+  Month_Sin                | float64      | 0            | 0          | 0          | Cyclical Trigonometric Encoding
+  Month_Cos                | float64      | 0            | 0          | 0          | Cyclical Trigonometric Encoding
+  DayOfYear_Sin            | float64      | 0            | 0          | 0          | Cyclical Trigonometric Encoding
+  DayOfYear_Cos            | float64      | 0            | 0          | 0          | Cyclical Trigonometric Encoding
+  Lag_1_Price              | float64      | 38214        | 6789       | 10940      | Previous quote (.shift(1))
+  Days_Since_Last_Arrival  | float64      | 38214        | 6789       | 10940      | Calendar days since last arrival
+  Rolling_7D_Price         | float64      | 128944       | 19608      | 28041      | Closed='left' Rolling Window
+  Rolling_14D_Price        | float64      | 83843        | 12144      | 16874      | Closed='left' Rolling Window
+  Rolling_30D_Price        | float64      | 59141        | 9399       | 12752      | Closed='left' Rolling Window
+  Price_Ratio_30D          | float64      | 59141        | 9399       | 12752      | Lag_1 / Rolling_30D_Price
+  Has_Lag_1                | bool         | 0            | 0          | 0          | Boolean Coverage Indicator
+  Has_Rolling_14D          | bool         | 0            | 0          | 0          | Boolean Coverage Indicator
+  Modal_Price              | float64      | 0            | 0          | 0          | TARGET (Wholesale Rs./Quintal)
+
+3.3 STRICT LEAKAGE PREVENTION & HISTORICAL BOUNDARIES
+  [PASS] Contemporaneous Exclusions: Min_Price and Max_Price were completely dropped from inputs.
+  [PASS] Zero Self-Target Leakage: Current day's Modal_Price is never used to construct input features.
+  [PASS] Strict .shift(1) Enforcement: All lag and rolling calculations apply .shift(1) and closed='left'.
+  [PASS] Multi-Year Gap Isolation: Historical features are grouped by (State, District, Market, Commodity,
+         Variety, Grade, Year), strictly preventing rolling windows from crossing multi-year gaps.
+  [PASS] Zero Lookahead: No future observations were used to fill historical features.
+
+3.4 PREDICTION COVERAGE & MISSING HISTORY HANDLING
+  - In the Validation Set (200,206 rows):
+    * Lag-1 Price Coverage     : 193,417 (96.61%)
+    * 14-Day Rolling Coverage  : 188,062 (93.93%)
+  - In the Test Set (102,968 rows):
+    * Lag-1 Price Coverage     : 92,028 (89.38%)
+    * 14-Day Rolling Coverage  : 86,094 (83.61%)
+  - Handling Nulls in Missing History: Records with missing previous quotes have Has_Lag_1 = False.
+    Modern GBDTs (LightGBM, XGBoost, CatBoost) natively handle missing values during tree node routing,
+    allowing models to predict even when no quote exists in the preceding 14 days.
+
+4. UNSEEN CATEGORY AUDIT & ENCODING SAFETY
+--------------------------------------------------------------------------------
+  - Pipeline 1 (Yield): State, Season, Crop, and Crop_Group had 0.00% unseen categories.
+    District had 1.78% unseen in validation and 2.70% in test, safely assigned to -1 (District_Code).
+  - Pipeline 2 (Price): Commodity and Season had 0.00% unseen categories.
+    State had 0.16% unseen in validation and 1.02% in test.
+    Market had 15.32% unseen in validation and 97.97% unseen in test (new market naming strings in 2026).
+    Safe Handling: Original strings are preserved alongside integer codes (-1 for unseen), enabling
+    LightGBM and CatBoost to leverage State and District regional aggregations for unseen mandis.
+================================================================================
+PHASE 3 STEP 2 STATUS: FEATURE ENGINEERING CERTIFIED LEAKAGE-FREE & READY FOR ML TRAINING
+================================================================================

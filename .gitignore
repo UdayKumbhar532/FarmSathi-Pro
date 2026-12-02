@@ -1,0 +1,84 @@
+# ==============================================================================
+# FarmSathi Pro – .gitignore (Phase 5 Repository & Deployment Protection)
+# ==============================================================================
+
+# ── Python Bytecode, Caches & Temporary Files ────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ── Local Virtual Environments ────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+venv.bak/
+
+# ── Secrets & Environment Configuration ───────────────────────────────────────
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+
+# ── Runtime SQLite Prediction History & Sidecar Files ─────────────────────────
+# Created automatically by services/history_service.py on first run
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.db-journal
+data/*.sqlite
+data/*.sqlite3
+
+# ── Training Logs & Scratch Outputs ───────────────────────────────────────────
+catboost_info/
+*.log
+logs/
+
+# ── Raw & Non-Runtime Datasets ────────────────────────────────────────────────
+# Runtime app requires ONLY:
+#   datasets/processed/mandi_prices_selected_crops.parquet
+#   datasets/processed/crop_yield_cleaned.parquet
+datasets/raw/
+datasets/processed/mandi_prices_all_years.parquet
+datasets/processed/crop_yield_cleaned.csv
+datasets/reports/crop_yield_excluded_records.csv
+
+# ── Unused Candidate Model Artifacts & Non-Runtime Feature Splits ─────────────
+# Runtime inference requires ONLY:
+#   ml_training/saved_models/yield_xgboost_regressor.joblib
+#   ml_training/saved_models/price_lightgbm_regressor.joblib
+#   ml_training/saved_models/yield_categorical_encoders.json
+#   ml_training/saved_models/price_categorical_encoders.json
+#   ml_training/saved_models/yield_district_area_baseline.parquet
+#   ml_training/saved_models/price_district_season_fallback.parquet
+#   ml_training/features/crop_price_train.parquet (Mandi UI metadata)
+ml_training/saved_models/*random_forest*.joblib
+ml_training/saved_models/*catboost*.joblib
+ml_training/saved_models/*decision_tree*.joblib
+ml_training/saved_models/*ridge*.joblib
+ml_training/saved_models/price_xgboost_regressor.joblib
+ml_training/saved_models/yield_lightgbm_regressor.joblib
+ml_training/saved_models/price_feature_imputer.joblib
+
+ml_training/features/crop_price_val.parquet
+ml_training/features/crop_price_test.parquet
+ml_training/features/crop_yield_train.parquet
+ml_training/features/crop_yield_val.parquet
+ml_training/features/crop_yield_test.parquet
+ml_training/features/crop_yield_zero_cases.parquet

@@ -11,52 +11,64 @@ TECH_STACK = [
     ("⚡", "Streamlit",       "Web Application & Reactive State"),
     ("🎨", "HTML5 & CSS3",    "Custom SaaS Design System & Layouts"),
     ("✨", "JavaScript",      "Client-side Interactive Elements"),
-    ("🐼", "Pandas",          "Data Wrangling & Time-series Analysis"),
+    ("🐼", "Pandas & PyArrow","Parquet Wrangling & Time-Series"),
     ("🔢", "NumPy",           "Vectorized Mathematical Computing"),
-    ("🤖", "Scikit-learn",    "Preprocessing & Baseline ML Models"),
-    ("🌲", "XGBoost",         "Extreme Gradient Boosted Decision Trees"),
+    ("🤖", "Scikit-learn",    "Ridge, CART & Random Forest"),
+    ("🌲", "XGBoost & LightGBM","Live Yield & Price Inference Engines"),
     ("📊", "Plotly Express",  "Interactive Vector Charts & Tooltips"),
-    ("🗄️", "SQLite",          "Prediction History Storage (Phase 2)"),
+    ("🗄️", "SQLite",          "Persistent Prediction History Store"),
 ]
 
 ALGORITHMS = [
     (
-        "📏 1. Multiple Linear Regression",
-        "A parametric supervised regression technique that estimates the linear mathematical relationship between independent feature variables (soil pH, rainfall, fertilizer) and the target dependent variable (crop yield or mandi modal price). Serves as a transparent and fast baseline model.",
-        "Strengths: High interpretability, rapid inference, zero hyperparameter overhead.",
-        "Limitations: Inadequate for modeling complex non-linear agronomic interactions.",
+        "📏 1. Ridge Regression (L2 Linear Baseline)",
+        "A parametric L2-regularized linear regression model used as a fast linear benchmark across encoded geographic, seasonal, commodity, and lagged features.",
+        "Strengths: High interpretability, rapid training & inference, L2 coefficient shrinkage.",
+        "Limitations: Linear decision surface cannot capture complex non-linear regional or seasonal interactions.",
     ),
     (
         "🌳 2. Decision Tree Regressor (CART)",
-        "A non-parametric algorithm that recursively partitions feature space into homogenous sub-regions based on variance reduction criteria (Mean Squared Error). Effectively models multi-threshold environmental conditions like temperature cutoff points.",
+        "A non-parametric algorithm that recursively partitions feature space into homogeneous regions using MSE variance reduction.",
         "Strengths: Captures non-linear thresholds and feature splits naturally.",
-        "Limitations: Highly sensitive to data variance and prone to overfitting without depth pruning.",
+        "Limitations: Higher variance on regional anomalies and unseen categorical intersections.",
     ),
     (
         "🌲 3. Random Forest Regressor",
-        "An ensemble bagging architecture that constructs a collection of de-correlated decision trees trained over bootstrap data subsets with random feature subsampling. The final output is aggregated across all trees, significantly dampening model variance.",
-        "Strengths: Exceptional resistance to overfitting, robust to noisy outliers, handles missing feature values.",
-        "Limitations: Higher memory footprint and slower inference compared to a single tree.",
+        "An ensemble bagging architecture combining multiple de-correlated decision trees over bootstrapped subsets for variance reduction.",
+        "Strengths: Robust to noisy outliers and reduces single-tree variance.",
+        "Limitations: Higher memory footprint and multi-hundred-second training runtime on 2.85M mandi rows.",
     ),
     (
-        "⚡ 4. XGBoost Regressor (Extreme Gradient Boosting)",
-        "An advanced scalable gradient tree boosting framework that builds sequential trees where each subsequent tree optimizes the negative gradient (residuals) of the loss function. Employs second-order Taylor expansion and L1/L2 regularization terms to prevent overfitting.",
-        "Strengths: State-of-the-art predictive accuracy, built-in regularization, handles sparse agricultural data.",
-        "Limitations: Requires extensive hyperparameter calibration (learning rate, max depth, subsample).",
+        "⚡ 4. XGBoost Regressor (Selected Yield Production Model)",
+        "Gradient boosted decision trees using histogram binning (`hist`), L1/L2 regularization, and balanced generalization — selected for Crop Yield estimation (Test MAE 1.1270 MT/ha, Test R² 0.7888).",
+        "Strengths: Lowest Yield Test & Validation MAE, sub-millisecond inference, strong outlier stability.",
+        "Limitations: Requires careful tree-depth and learning-rate tuning.",
+    ),
+    (
+        "🍃 5. LightGBM Regressor (Selected Price Production Model)",
+        "Leaf-wise gradient boosted decision trees with native missing-value routing (`np.nan`) — selected for single-date Crop Price inference on Agmarknet mandis (Full-Test MAE ₹229.51/qtl, WAPE 8.43%, Test R² 0.9258).",
+        "Strengths: Native missing-lag handling, ~7× faster training than Random Forest, #1 rank on Known Markets.",
+        "Limitations: Cold-start accuracy depends on District–Season–Commodity fallback context when recent lags are absent.",
+    ),
+    (
+        "🐱 6. CatBoost Regressor (Evaluated Benchmark Candidate)",
+        "Symmetric (oblivious) gradient boosted tree ensemble benchmarked across both Crop Yield and Crop Price holdout evaluations.",
+        "Strengths: Competitive holdout R² on static benchmarks.",
+        "Limitations: Exhibited validation instability on vegetable yield outliers (Val R² = 0.2030) and slower training latency.",
     ),
 ]
 
 OBJECTIVES = [
-    ("🌾", "Estimate Agricultural Crop Yield", "Predict expected yield per hectare using historical production, soil classification, irrigation type, and weather inputs."),
-    ("💰", "Forecast Wholesale Mandi Selling Prices", "Forecast expected modal prices in APMC mandis to empower farmers in timing market sales effectively."),
-    ("📈", "Analyze Agricultural Market Trends", "Provide visual transparency into price spreads, seasonal arrival cycles, and inter-mandi price dynamics."),
-    ("🤖", "Benchmark Machine Learning Algorithms", "Rigorously evaluate four diverse regression architectures (Linear, Tree, Bagging, Boosting) under standard MAE, RMSE, and R² metrics."),
-    ("📱", "Democratize Agricultural Intelligence", "Bridge the technology gap for Indian farmers and agronomists with an accessible, high-performance web interface."),
+    ("🌾", "Estimate Agricultural Crop Yield", "Predict expected crop yield (MT/ha) and gross farm output across 9 approved crops using historical Ministry of Agriculture district baselines."),
+    ("💰", "Forecast Single-Date Mandi Selling Prices", "Predict single-date wholesale APMC modal prices (₹/quintal) using APMC normalization, strictly prior lag quotes, and cold-start fallback medians."),
+    ("📈", "Analyze Historical Market Trends", "Explore genuine observed wholesale Agmarknet rates across 2015, 2020, 2025, and partial 2026 without interpolating gap periods."),
+    ("🤖", "Benchmark Six ML Architectures", "Rigorously evaluate 6 regression models (Ridge, Decision Tree, Random Forest, XGBoost, LightGBM, CatBoost) with temporal validation and holdout splits."),
+    ("📱", "Persist & Export Agricultural Intelligence", "Store live predictions in SQLite history and generate structured CSV reports backed strictly by verified datasets and evaluation JSONs."),
 ]
 
 FUTURE_ROADMAP = [
     ("🌦️", "Real-Time IMD Weather API Integration", "Direct integration with Indian Meteorological Department feeds for dynamic rainfall and temperature nowcasting."),
-    ("🌐", "Broader Commodity Coverage", "Expand coverage from 15 core crops to 60+ horticulture, floriculture, and cash crop varieties across all 28 Indian states."),
+    ("🌐", "Broader Commodity Coverage", "Expand coverage beyond the 9 approved core commodities to additional pulses, spices, and horticulture varieties."),
     ("🗣️", "Multilingual Regional Localization", "Full interface translation into Hindi, Telugu, Tamil, Marathi, Punjabi, and Bengali for seamless farmer accessibility."),
     ("📱", "Offline-First Mobile PWA", "Progressive Web Application with lightweight client-side cache for remote farming areas with unstable internet connectivity."),
     ("🔔", "WhatsApp & SMS Price Alerts", "Automated notifications when local APMC mandi modal rates cross designated farmer threshold targets."),
@@ -116,10 +128,10 @@ def render() -> None:
             <div style="font-size:1.5rem;margin-bottom:0.4rem;">🗄️</div>
             <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;color:#14532D;font-size:1rem;margin-bottom:0.3rem;">Data Layer</div>
             <div style="font-size:0.82rem;color:#64748B;line-height:1.5;">
-              • Agmarknet mandi daily arrivals & modal rates<br>
-              • Ministry of Agriculture crop production statistics<br>
-              • IMD gridded seasonal rainfall & temperature records<br>
-              • Soil profile data (ICAR / National Bureau of Soil Survey)
+              • Agmarknet mandi modal prices (2015, 2020, 2025, partial 2026)<br>
+              • Ministry of Agriculture crop yield statistics (1997–2014)<br>
+              • Training-only District–Crop & District–Season fallback baselines<br>
+              • SQLite persistent user prediction history store
             </div>
             </div>""",
             unsafe_allow_html=True,
@@ -130,10 +142,10 @@ def render() -> None:
             <div style="font-size:1.5rem;margin-bottom:0.4rem;">⚙️</div>
             <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;color:#14532D;font-size:1rem;margin-bottom:0.3rem;">Predictive ML Engine</div>
             <div style="font-size:0.82rem;color:#64748B;line-height:1.5;">
-              • Feature encoding (One-Hot & Target Encoding)<br>
-              • StandardScaler normalization & scaling<br>
-              • Multiple Linear Regression & CART Decision Trees<br>
-              • Random Forest & XGBoost Ensembles with K-Fold CV
+              • Leakage-free categorical encoding & APMC normalization<br>
+              • Chronological splits & strict Lag-1 / cyclical features<br>
+              • Live XGBoost (Yield) & LightGBM (Price) inference<br>
+              • Benchmarked against Ridge, CART, RF & CatBoost
             </div>
             </div>""",
             unsafe_allow_html=True,
@@ -157,13 +169,13 @@ def render() -> None:
     st.markdown("<br>", unsafe_allow_html=True)
     section_title("4. End-to-End Machine Learning Methodology")
     pipeline_steps = [
-        ("📦", "Data Ingestion", "Government repositories & Agmarknet feeds"),
-        ("🧹", "Preprocessing", "Outlier handling, missing value imputation"),
-        ("⚙️", "Feature Engineering", "Soil-weather interaction & time lags"),
-        ("🏋️", "Model Training", "Train 4 regression architectures"),
-        ("📊", "Evaluation", "Benchmarking via MAE, RMSE & R²"),
-        ("🔮", "Inference Pipeline", "Dual yield and price forecasting"),
-        ("📈", "Data Visualization", "Plotly charts & tabular reports"),
+        ("📦", "Data Ingestion", "Processed Parquet agricultural & Agmarknet feeds"),
+        ("🧹", "Preprocessing", "APMC normalization & outlier isolation"),
+        ("⚙️", "Feature Engineering", "Cyclical dates & strict prior price lags"),
+        ("🏋️", "Model Training", "Evaluate 6 regression architectures"),
+        ("📊", "Evaluation", "Benchmark MAE, RMSE, R² & WAPE"),
+        ("🔮", "Inference Pipeline", "Live XGBoost Yield & LightGBM Price"),
+        ("📈", "Persistence & Export", "SQLite history, Plotly charts & CSVs"),
     ]
     p_cols = st.columns(len(pipeline_steps))
     for col, (icon, step_name, step_desc) in zip(p_cols, pipeline_steps):
@@ -212,13 +224,13 @@ def render() -> None:
     st.markdown("<br>", unsafe_allow_html=True)
     section_title("7. Agricultural Datasets & Sources")
     info_panel(
-        "📊 Primary Benchmark Data Sources (Phase 2 Integration)",
+        "📊 Primary Benchmark Data Sources (Verified Processed Datasets)",
         """
         <table style="width:100%;border-collapse:collapse;font-size:0.86rem;line-height:1.6;">
-          <tr style="border-bottom:1px solid #BBF7D0;"><td style="padding:0.4rem 0;font-weight:700;color:#14532D;width:240px;">Agmarknet Portal (DMI)</td><td>Wholesale daily arrivals, minimum, maximum and modal commodity prices across 2,400+ APMC mandis.</td></tr>
-          <tr style="border-bottom:1px solid #BBF7D0;"><td style="padding:0.4rem 0;font-weight:700;color:#14532D;">Open Government Data (data.gov.in)</td><td>District-wise historical crop production, acreage statistics and agricultural census figures spanning 1997–2024.</td></tr>
-          <tr style="border-bottom:1px solid #BBF7D0;"><td style="padding:0.4rem 0;font-weight:700;color:#14532D;">Indian Meteorological Dept (IMD)</td><td>High-resolution gridded daily rainfall (0.25° x 0.25°) and mean temperature datasets.</td></tr>
-          <tr><td style="padding:0.4rem 0;font-weight:700;color:#14532D;">NBSS & LUP / ICAR</td><td>Soil classifications (Alluvial, Black/Regur, Red, Laterite, Sandy Loam) and macronutrient profiles.</td></tr>
+          <tr style="border-bottom:1px solid #BBF7D0;"><td style="padding:0.4rem 0;font-weight:700;color:#14532D;width:240px;">Agmarknet Portal (DMI)</td><td>3,157,735 processed wholesale modal/min/max price records across 9 approved commodities (2015, 2020, 2025, partial 2026 through 2026-04-20).</td></tr>
+          <tr style="border-bottom:1px solid #BBF7D0;"><td style="padding:0.4rem 0;font-weight:700;color:#14532D;">Crop Yield Dataset</td><td>65,636 processed positive-yield district-crop-season records (1997–2014) across 9 staple crops; 230 zero-yield rows isolated cleanly.</td></tr>
+          <tr style="border-bottom:1px solid #BBF7D0;"><td style="padding:0.4rem 0;font-weight:700;color:#14532D;">SQLite Prediction Store</td><td>Persistent local database storing validated user-submitted Yield and Price inference records with idempotent deduplication.</td></tr>
+          <tr><td style="padding:0.4rem 0;font-weight:700;color:#14532D;">Phase 3 Evaluation Audits</td><td>Temporal holdout benchmarks across all 6 algorithms per pipeline (Ridge, CART, Random Forest, XGBoost, LightGBM, CatBoost).</td></tr>
         </table>
         """,
     )
@@ -245,10 +257,10 @@ def render() -> None:
         """
         <table style="width:100%;border-collapse:collapse;font-size:0.86rem;">
           <tr><td style="padding:0.3rem 0;color:#14532D;font-weight:700;width:220px;">Project Name</td><td>FarmSathi Pro (AI-Powered Agricultural Intelligence Platform)</td></tr>
-          <tr><td style="padding:0.3rem 0;color:#14532D;font-weight:700;">Academic Stage</td><td>B.Tech Computer Science and Engineering Major Project · Phase 1 (Frontend & UI/UX)</td></tr>
-          <tr><td style="padding:0.3rem 0;color:#14532D;font-weight:700;">Release Version</td><td>v1.2.0 (Modern SaaS Design System)</td></tr>
-          <tr><td style="padding:0.3rem 0;color:#14532D;font-weight:700;">Framework & UI</td><td>Python 3.11 · Streamlit · Custom CSS3 Modular Architecture · Plotly Interactive Vector Engine</td></tr>
-          <tr><td style="padding:0.3rem 0;color:#14532D;font-weight:700;">Upcoming Phase 2</td><td>Live Model Training, Real-time Agmarknet & IMD API Connectors, SQLite Database Layer</td></tr>
+          <tr><td style="padding:0.3rem 0;color:#14532D;font-weight:700;">Academic Stage</td><td>B.Tech Computer Science and Engineering Major Project · Phase 4 (Full End-to-End Integration)</td></tr>
+          <tr><td style="padding:0.3rem 0;color:#14532D;font-weight:700;">Release Version</td><td>v4.0.0 (Live ML, SQLite Persistence & Market Analytics)</td></tr>
+          <tr><td style="padding:0.3rem 0;color:#14532D;font-weight:700;">Framework & Stack</td><td>Python · Streamlit · XGBoost · LightGBM · Scikit-learn · SQLite · Plotly</td></tr>
+          <tr><td style="padding:0.3rem 0;color:#14532D;font-weight:700;">Active Engines</td><td>Live XGBoost Yield & LightGBM Price Inference, SQLite History & Real CSV Reporting</td></tr>
         </table>
         """,
     )

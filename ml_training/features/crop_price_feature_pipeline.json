@@ -1,0 +1,102 @@
+{
+  "pipeline": "Crop Price Leakage-Free Feature Engineering",
+  "target_column": "Modal_Price",
+  "feature_columns": [
+    "State",
+    "District",
+    "Market",
+    "Commodity",
+    "Variety",
+    "Grade",
+    "Season",
+    "State_Code",
+    "District_Code",
+    "Market_Code",
+    "Commodity_Code",
+    "Variety_Code",
+    "Grade_Code",
+    "Season_Code",
+    "Year",
+    "Month",
+    "Day",
+    "DayOfWeek",
+    "DayOfYear",
+    "Month_Sin",
+    "Month_Cos",
+    "DayOfYear_Sin",
+    "DayOfYear_Cos",
+    "Lag_1_Price",
+    "Days_Since_Last_Arrival",
+    "Rolling_7D_Price",
+    "Rolling_14D_Price",
+    "Rolling_30D_Price",
+    "Price_Ratio_30D",
+    "Has_Lag_1",
+    "Has_Rolling_14D"
+  ],
+  "excluded_leakage_columns": [
+    "Min_Price",
+    "Max_Price"
+  ],
+  "grouping_keys_for_lags": [
+    "State",
+    "District",
+    "Market",
+    "Commodity",
+    "Variety",
+    "Grade",
+    "Year"
+  ],
+  "splits": {
+    "train_range": "<= 2025-08-31",
+    "train_count": 2854561,
+    "val_range": "2025-09-01 to 2025-12-31",
+    "val_count": 200206,
+    "test_range": "2026-01-01 to 2026-04-20",
+    "test_count": 102968
+  },
+  "categorical_encoders": {
+    "State": {
+      "categories_count": 32,
+      "unknown_code": -1
+    },
+    "District": {
+      "categories_count": 595,
+      "unknown_code": -1
+    },
+    "Market": {
+      "categories_count": 3283,
+      "unknown_code": -1
+    },
+    "Commodity": {
+      "categories_count": 9,
+      "unknown_code": -1
+    },
+    "Variety": {
+      "categories_count": 322,
+      "unknown_code": -1
+    },
+    "Grade": {
+      "categories_count": 8,
+      "unknown_code": -1
+    },
+    "Season": {
+      "categories_count": 3,
+      "unknown_code": -1
+    }
+  },
+  "coverage_statistics": {
+    "validation": {
+      "has_lag_1_count": 193417,
+      "has_lag_1_pct": 96.60899273748039,
+      "has_rolling_14d_count": 188062,
+      "has_rolling_14d_pct": 93.93424772484342
+    },
+    "testing": {
+      "has_lag_1_count": 92028,
+      "has_lag_1_pct": 89.3753399114288,
+      "has_rolling_14d_count": 86094,
+      "has_rolling_14d_pct": 83.6123844301142
+    }
+  }
+}

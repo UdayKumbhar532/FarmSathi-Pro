@@ -1,0 +1,140 @@
+================================================================================
+FARMSATHI PRO: PHASE 5, STEP 7 — GIT REPOSITORY PREPARATION REPORT
+================================================================================
+Report Date: December 2, 2026
+Workspace: c:\Users\udayr\FarmSathi pro
+Deliverable: datasets/reports/phase5_git_preparation_report.txt
+Policy: Prepared working tree and index only (no commit, no push, no deploy,
+        no Git history rewrite, no local file deletions).
+
+--------------------------------------------------------------------------------
+1. GIT STATUS SUMMARY
+--------------------------------------------------------------------------------
+Post-Cleanup Working Tree State (`git status --short`):
+  - Staged Deletions (`D `, index only; files retained on disk):
+    * 26 previously tracked Python bytecode cache entries (`*.pyc` across
+      `__pycache__/`, `components/__pycache__/`, `data_processing/__pycache__/`,
+      `pages/__pycache__/`, `scripts/__pycache__/`, `utils/__pycache__/`).
+  - Modified Tracked Files (`M `, 15 source/config files):
+    * `.streamlit/config.toml`, `app.py`, `requirements.txt`
+    * `components/cards.py`, `components/charts.py`, `components/header.py`,
+      `components/sidebar.py`
+    * `pages/p1_dashboard.py` .. `pages/p8_about.py`
+    * `utils/formatting.py`, `utils/helpers.py`
+  - Untracked Project & Runtime Files Ready to Stage (`??`):
+    * `.gitignore`, `constraints.txt`, `constraints-dev.txt`, `requirements-dev.txt`
+    * `services/` (`__init__.py`, `prediction_engine.py`, `history_service.py`,
+      `dashboard_service.py`, `market_service.py`)
+    * `datasets/processed/crop_yield_cleaned.parquet`,
+      `datasets/processed/mandi_prices_selected_crops.parquet`
+    * `ml_training/` (only required runtime artifacts, JSON metrics/pipelines,
+      and `.py` source scripts — verified via `git status -uall --short ml_training/`)
+    * `datasets/reports/*.txt` / `.csv` & `scripts/*.py`
+  - Tracked Cache Files Remaining (`git ls-files "*__pycache__*" "*.pyc"`): 0
+  - Tracked Files > 100 MB: 0 (`tracked_gt_100mb: []`)
+  - Secrets Scan: Zero `.env`, `.streamlit/secrets.toml`, API keys, or
+    credentials tracked or staged.
+
+--------------------------------------------------------------------------------
+2. TRACKED CACHE CLEANUP
+--------------------------------------------------------------------------------
+Executed:
+  `git rm -r --cached __pycache__ components/__pycache__ data_processing/__pycache__ pages/__pycache__ scripts/__pycache__ utils/__pycache__`
+Result: Exit code 0 (26 `.pyc` index entries removed cleanly).
+Verified:
+  - Local `__pycache__/*.pyc` working files remain intact on disk.
+  - `.gitignore` (`__pycache__/`, `*.py[cod]`) immediately hides all `__pycache__/`
+    directories (confirmed via `git status --ignored --short` showing `!!`).
+  - Zero Git history rewrites performed.
+
+--------------------------------------------------------------------------------
+3. REQUIRED DEPLOYMENT FILES (VERIFIED AGAINST RUNTIME IMPORTS & PATHS)
+--------------------------------------------------------------------------------
+Check Result: 22/22 verified present on disk (`missing_req: []`) and NOT ignored
+by `.gitignore` (`ignored_req: []`):
+  - Application Code & Assets:
+    * `app.py`, `pages/*.py`, `services/*.py`, `components/*.py`, `utils/*.py`,
+      `assets/` (CSS stylesheets & `interactions.js`)
+  - Runtime Configuration & Reproducible Dependencies:
+    * `.streamlit/config.toml`, `.gitignore`, `requirements.txt`, `constraints.txt`
+    * Optional Dev/Audit Specs: `requirements-dev.txt`, `constraints-dev.txt`
+  - Production ML Models, Manifest, Encoders & Lookup Tables:
+    * `ml_training/saved_models/yield_xgboost_regressor.joblib` (3.08 MB)
+    * `ml_training/saved_models/price_lightgbm_regressor.joblib` (1.68 MB)
+    * `ml_training/saved_models/model_artifact_hashes.json`
+    * `ml_training/saved_models/yield_categorical_encoders.json` (0.03 MB)
+    * `ml_training/saved_models/price_categorical_encoders.json` (0.28 MB)
+    * `ml_training/saved_models/yield_district_area_baseline.parquet` (0.09 MB)
+    * `ml_training/saved_models/price_district_season_fallback.parquet` (0.20 MB)
+  - Runtime Price UI Metadata & Pipeline/Evaluation JSONs:
+    * `ml_training/features/crop_price_train.parquet` (61.41 MB — read by
+      `services/prediction_engine.py::get_price_ui_metadata()`)
+    * `ml_training/features/crop_yield_feature_pipeline.json`
+    * `ml_training/features/crop_price_feature_pipeline.json`
+    * `ml_training/results/` (`crop_yield_model_metrics.json`,
+      `crop_price_model_metrics.json`, `crop_yield_baseline_metrics.json`,
+      `crop_price_baseline_metrics.json`, `model_evaluation_audit.json`)
+  - Processed Runtime Datasets:
+    * `datasets/processed/mandi_prices_selected_crops.parquet` (34.66 MB)
+    * `datasets/processed/crop_yield_cleaned.parquet` (1.38 MB)
+
+--------------------------------------------------------------------------------
+4. IGNORED FILES (VERIFIED VIA `git status --ignored` & `git check-ignore`)
+--------------------------------------------------------------------------------
+All sensitive, runtime-generated, raw, and non-runtime files are cleanly ignored:
+  - Secrets & Environments: `.env`, `.env.*`, `.streamlit/secrets.toml`,
+    `*.pem`, `*.key`, `.venv/`, `venv/`, `env/`
+  - Local SQLite DB & Diagnostic Logs: `data/prediction_history.db` (+ sidecars),
+    `logs/farmsathi.log`
+  - Bytecode & Training Logs: `__pycache__/`, `*.pyc`, `catboost_info/`
+  - Raw & Redundant Datasets: `datasets/raw/`,
+    `datasets/processed/mandi_prices_all_years.parquet` (168.87 MB),
+    `datasets/processed/crop_yield_cleaned.csv` (7.85 MB),
+    `datasets/reports/crop_yield_excluded_records.csv` (12.41 MB)
+  - Unused Candidate Models & Non-Runtime Splits:
+    * 11 unused `.joblib` files in `ml_training/saved_models/` (Random Forest,
+      CatBoost, Decision Tree, Ridge, non-selected XGBoost/LightGBM, imputer)
+    * 6 non-runtime feature Parquets in `ml_training/features/`
+      (`crop_price_val/test`, `crop_yield_train/val/test/zero_cases`)
+
+--------------------------------------------------------------------------------
+5. LARGE-FILE RECOMMENDATIONS
+--------------------------------------------------------------------------------
+1. `datasets/processed/mandi_prices_all_years.parquet` (168.87 MB):
+   - Exceeds GitHub's 100 MB strict file limit and is NOT used by runtime code.
+   - Recommendation: Keep excluded via `.gitignore`; store only offline/archival.
+2. `price_random_forest_regressor.joblib` (79.98 MB),
+   `yield_random_forest_regressor.joblib` (67.31 MB),
+   `datasets/raw/mandi_daily_2025.parquet` (68.53 MB):
+   - Training/benchmarking artifacts only; keep excluded via `.gitignore`.
+3. `ml_training/features/crop_price_train.parquet` (61.41 MB — REQUIRED at runtime)
+   and `datasets/processed/mandi_prices_selected_crops.parquet` (34.66 MB — REQUIRED):
+   - Both are under GitHub's 100 MB hard limit, so standard Git commits succeed.
+   - However, because `crop_price_train.parquet` exceeds GitHub's 50 MB advisory
+     warning threshold (total runtime binary size ~101.4 MB), **Git LFS** (e.g.,
+     tracking `ml_training/features/crop_price_train.parquet` and optionally
+     `datasets/processed/mandi_prices_selected_crops.parquet`) OR external artifact
+     storage (S3/GCS/Hugging Face Hub fetched at container build time) is
+     recommended to keep Git clone history lightweight for long-term CI/CD.
+4. Optional Future Optimization (No Code Modified Now):
+   - `get_price_ui_metadata()` reads `crop_price_train.parquet` only to derive
+     distinct State/District/Market/Variety lists and monthly quantiles; pre-
+     computing a compact metadata artifact (<1 MB) in a future release would
+     eliminate shipping the 61.41 MB training table entirely.
+
+--------------------------------------------------------------------------------
+6. REMAINING MANUAL ACTIONS FOR COMMIT & DEPLOYMENT
+--------------------------------------------------------------------------------
+1. Review staged cache deletions (`D  *__pycache__/*.pyc`) and modified/untracked
+   files (`git status --short`).
+2. Decide whether to enable `git lfs track` for `crop_price_train.parquet`
+   (61.41 MB) prior to staging large binaries.
+3. Stage desired source, config, runtime artifacts, and reports (`git add ...`)
+   and create the release commit manually when ready.
+4. Push to remote and deploy when authorized (`pip install -r requirements.txt
+   -c constraints.txt`, writable `$HOME` / `~/.streamlit/credentials.toml`,
+   writable `data/` & `logs/`, `FARMSATHI_TEST_MODE` unset).
+
+================================================================================
+END OF PHASE 5 STEP 7 GIT REPOSITORY PREPARATION REPORT
+================================================================================

@@ -1,0 +1,114 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 STEP 4.3C — MODEL ANALYTICS INTEGRATION REPORT
+================================================================================
+Report Date: December 1, 2026
+Target Page: pages/p5_analytics.py
+Artifact Location: datasets/reports/phase4_model_analytics_integration_report.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+Phase 4 Step 4.3C replaced all hardcoded demonstration metrics and synthetic
+diagnostic plots on pages/p5_analytics.py with verified Phase 3 model
+evaluation metrics across all six trained regression algorithms for both Crop
+Yield and Crop Price pipelines.
+
+Validation and holdout test metrics are explicitly separated, dataset partition
+sample counts are clearly reported, R² is explicitly documented as explained
+variance (not an accuracy percentage), and Crop Price evaluations strictly
+separate the 102,968-record Full Test Set from the 92,028-record Common Subset
+and Known/Unseen Market breakdowns.
+
+No models were retrained, and no trained model artifacts were modified.
+
+--------------------------------------------------------------------------------
+2. FILES MODIFIED & CREATED
+--------------------------------------------------------------------------------
+Modified Files:
+  1. pages/p5_analytics.py
+     - Removed all imports from utils/sample_data.py (YIELD_MODEL_METRICS,
+       PRICE_MODEL_METRICS, get_model_metrics_df, get_actual_vs_predicted) and
+       demo_banner().
+     - Connected get_model_evaluation_metrics() from services/dashboard_service.py
+       plus supplementary audit/baseline JSONs from ml_training/results/.
+     - Renders 3x2 algorithm cards for all 6 trained models in each pipeline:
+       Ridge Regression, Decision Tree Regressor, Random Forest Regressor,
+       XGBoost Regressor, LightGBM Regressor, CatBoost Regressor.
+     - Displays MAE, RMSE, R², WAPE (where valid), Validation MAE/R², and
+       Training Time (seconds), along with exact Train/Val/Test sample counts.
+     - Replaces synthetic scatter/residual plots with genuine Validation vs
+       Holdout Test MAE generalization charts and Training Compute charts.
+     - Clearly distinguishes Selected Production Candidates (XGBoost for Yield,
+       LightGBM for Price) with explicit trade-off explanations noting why they
+       were chosen even when other candidates led individual metrics.
+     - Added safe error handling (DashboardDataError -> st.error; missing
+       optional audit JSON -> st.warning).
+
+Created Test Suite:
+  2. scripts/test_p5_analytics_integration.py
+     - Automated 8-check verification suite covering static audit, exact JSON
+       metric parity, 6-algorithm coverage, subset separation, sample counts,
+       missing/corrupted JSON handling, and full 8-route app navigation.
+
+--------------------------------------------------------------------------------
+3. AUTHORITATIVE DATA SOURCES CONNECTED
+--------------------------------------------------------------------------------
+  1. ml_training/results/crop_yield_model_metrics.json
+     - Splits: Train=55,216 (1997–2011), Val=7,306 (2012–2013), Test=3,114 (2014).
+     - Algorithms: Ridge, Decision Tree, Random Forest, XGBoost, LightGBM, CatBoost.
+  2. ml_training/results/crop_price_model_metrics.json
+     - Splits: Train=2,854,561 (<= Aug 2025), Val=200,206 (Sep–Dec 2025),
+       Test=102,968 (Jan–Apr 2026; 2,088 known + 100,880 unseen markets).
+  3. ml_training/results/model_evaluation_audit.json
+     - Population 2 Common Subset (92,028 identical records with Lag-1)
+       for fair Baseline A vs ML comparison, plus Known vs Unseen breakdowns.
+  4. ml_training/results/crop_yield_baseline_metrics.json &
+     ml_training/results/crop_price_baseline_metrics.json
+     - Authoritative Phase 3 Step 1 benchmark baseline reference metrics.
+
+Selected Production Candidates & Trade-offs Documented:
+  - Crop Yield -> XGBoost Regressor (Test MAE: 1.1270 MT/ha, Test RMSE: 2.7472,
+    Test R²: 0.7888, Val MAE: 1.0691 MT/ha, Train Time: 3.87s).
+    Selected over CatBoost (which had higher Test R²=0.7913 / RMSE=2.7306 but
+    severe validation instability Val R²=0.2030) and Decision Tree (higher Val
+    R²=0.8437 but higher Test MAE=1.2475).
+  - Crop Price -> LightGBM Regressor (Full Test MAE: ₹229.51/qtl, WAPE: 8.43%,
+    R²: 0.9258, Known-Market MAE: ₹299.25/qtl, Train Time: 45.38s).
+    Selected over Random Forest (marginally lower Full-Test MAE ₹229.16/qtl
+    but 7x slower 311.42s training and weaker Known-Market MAE ₹405.26/qtl) and
+    Baseline A Persistence (₹154.52/qtl on 92,028 rows, undefined on 10,940
+    cold-start boundary rows).
+
+--------------------------------------------------------------------------------
+4. TEST RESULTS (scripts/test_p5_analytics_integration.py)
+--------------------------------------------------------------------------------
+Suite Result: 8/8 PASSED, 0 FAILED
+
+  [PASS] 0. Static audit: zero sample_data, zero fake scatter, R2 warning present
+  [PASS] 1. Actual Yield model metrics match crop_yield_model_metrics.json
+            Verified XGBoost Test MAE = 1.1270, CatBoost Test R² = 0.7913.
+  [PASS] 2. Actual Price metrics & strict subset separation (102,968 vs 92,028)
+            Verified LightGBM Full Test MAE = 229.5123, RF Full MAE = 229.1629,
+            Common Subset table with Baseline A, and Known/Unseen breakdown.
+  [PASS] 3. All 6 algorithms displayed in both Yield & Price pipelines
+  [PASS] 4. Correct Train/Val/Test & Common-Subset sample counts displayed
+            Verified 55,216/7,306/3,114 and 2,854,561/200,206/102,968/92,028.
+  [PASS] 5. Selected production candidates & balanced metric formatting verified
+  [PASS] 6. Missing & corrupted metric files handled safely
+            Missing Yield JSON and corrupted Price JSON both rendered clean
+            st.error banners; missing supplementary audit JSON rendered safe
+            st.warning while main model tables still rendered.
+  [PASS] 7. Full application navigation across all 8 sidebar routes (0 errors).
+
+--------------------------------------------------------------------------------
+5. UNRESOLVED LIMITATIONS
+--------------------------------------------------------------------------------
+  1. Per-Sample Diagnostic Residuals Not Persisted in Results Folder:
+     During Phase 3 Step 3, aggregate evaluation metrics and predictions were
+     summarized in JSONs rather than storing 102,968 individual test residuals
+     to disk. Consequently, pages/p5_analytics.py displays genuine aggregate
+     generalization and compute charts rather than per-sample residual scatters.
+  2. Remaining Unintegrated Pages:
+     pages/p4_market.py (Market Insights) and pages/p7_reports.py (Reports)
+     remain on Phase 1 sample helpers outside Step 4.3C scope.
+================================================================================

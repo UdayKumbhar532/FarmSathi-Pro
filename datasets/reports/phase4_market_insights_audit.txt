@@ -1,0 +1,265 @@
+================================================================================
+FARMSATHI PRO: PHASE 4 STEP 4.3E — MARKET INSIGHTS INTEGRATION AUDIT REPORT
+================================================================================
+Report Date: December 1, 2026
+Audited File: pages/p4_market.py (Lines 1–152)
+Status: AUDIT COMPLETE (Read-Only — No Code Modified)
+Artifact Location: datasets/reports/phase4_market_insights_audit.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY & DATASET SELECTION
+--------------------------------------------------------------------------------
+An exhaustive read-only audit of pages/p4_market.py and the project's processed
+mandi datasets confirms that the Market Insights page currently runs 100% on
+hardcoded demonstration tables, random generators (utils/sample_data.py), and
+arbitrary percentage multipliers.
+
+Two major data integrity issues exist in the current page:
+  1. Unapproved Crops & Mock Location Lists: Uses 15 demo crops (including
+     Chilli, Groundnut, Banana) and truncated 3-market / 5-district demo dicts.
+  2. Fabricated Physical Arrival Quantities: Displays "14,850 Quintals" and
+     random monthly "Arrivals (Quintals)" charts, even though neither processed
+     Parquet file contains a traded volume or arrival quantity column.
+
+Authoritative Data Source Selected:
+  - USE: datasets/processed/mandi_prices_selected_crops.parquet
+    * Rows: 3,157,735 | Size: 34.66 MB | Read Time (9 cols): ~0.37 seconds
+    * Pre-filtered strictly to FarmSathi Pro's 9 approved commodities:
+      Arhar (Tur/Red Gram)(Whole), Cotton, Maize, Onion, Paddy (Dhan)(Common),
+      Potato, Soyabean, Tomato, and Wheat.
+  - DO NOT USE: datasets/processed/mandi_prices_all_years.parquet (13,632,290 rows)
+    for general Market Insights queries, as it includes unrelated commodities
+    outside the platform's 9 approved crops.
+
+--------------------------------------------------------------------------------
+2. ACTUAL PROCESSED DATASET SCHEMA & COVERAGE LIMITATIONS
+--------------------------------------------------------------------------------
+Schema of datasets/processed/mandi_prices_selected_crops.parquet (12 columns):
+  State (String), District (String), Market (String), Commodity (String),
+  Variety (String), Grade (String), Arrival_Date (Date), Min_Price (Double),
+  Max_Price (Double), Modal_Price (Double), Commodity_Code (Int64), Year (Int32).
+
+Critical Historical Coverage & Data Quality Limitations:
+  1. Non-Continuous Multi-Year Coverage:
+     Observed years are ONLY:
+       - 2015: 1,082,282 records (2015-01-01 to 2015-12-31)
+       - 2020:   862,333 records (2020-01-01 to 2020-12-31)
+       - 2025: 1,110,152 records (2025-01-01 to 2025-12-31)
+       - 2026:   102,968 records (2026-01-01 to 2026-04-20 — PARTIAL YEAR!)
+     Years 2016–2019, 2021–2024, and dates after 2026-04-20 are ABSENT.
+     Rule: Missing dates/months must NEVER be filled or plotted as zero (₹0).
+     Partial 2026 (Jan–Apr 20 only: Jan=34,534, Feb=25,319, Mar=19,938,
+     Apr=23,177) must be explicitly noted in UI titles/captions.
+
+  2. Missing Supply / Arrival Volume Column:
+     No `Arrivals_Tonnes` or `Quantity_Quintals` column exists in either
+     Parquet file. Physical supply volumes cannot be reported. Only historical
+     price reporting counts (number of mandi price records / active reporting
+     dates) are genuine.
+
+  3. Missing Min_Price / Max_Price Values:
+     - Modal_Price: 0 nulls, 0 zeros.
+     - Min_Price  : 49,180 nulls (1.56%), 0 zeros.
+     - Max_Price  : 48,626 nulls (1.54%), 0 zeros.
+     Rule: Aggregations must skip NaNs cleanly (never coerce missing to 0).
+
+  4. APMC Naming Suffix Discrepancy Across Years:
+     2015/2020/2025 records omit trailing " APMC" (e.g. "Lasalgaon"), while
+     2026 records append " APMC" (e.g. "Lasalgaon APMC"). Multi-year market
+     queries must normalize market names via normalize_apmc_name() so
+     historical trends across 2015–2026 align seamlessly.
+
+  5. Historical Price Outliers:
+     Modal_Price has rare extreme quotes (e.g. Onion min ₹0.12, max ₹300,000;
+     Potato min ₹0.16, max ₹77,000). Presenting Median alongside Mean / IQR
+     prevents single outlier days from distorting typical mandi rates.
+
+  6. Observations vs Predictions Distinction:
+     All metrics on p4_market.py are historical Agmarknet market observations,
+     NOT LightGBM future price forecasts.
+
+--------------------------------------------------------------------------------
+3. COMPONENT-BY-COMPONENT AUDIT MATRIX (pages/p4_market.py)
+--------------------------------------------------------------------------------
+
+A. TOP DEMO BANNER (Line 23)
+----------------------------
+  1. Current Implementation:
+     `demo_banner("⚠️ Demonstration Mode: ... Real-time daily mandi feeds will
+     connect in Phase 2.")`
+  2. Status: DEMONSTRATION / STATIC.
+  3. Correct Data Source: Actual coverage metadata of mandi_prices_selected_crops.parquet.
+  4. Required Calculation: Coverage dates (2015, 2020, 2025, Jan 1–Apr 20 2026).
+  5. Performance Considerations: Computed once via cached dashboard/market summary.
+  6. Limitations: Data stops on 2026-04-20; explicitly distinguish historical
+     observations from ML predictions.
+
+B. INTERACTIVE FILTER BAR (Lines 25–43)
+---------------------------------------
+  1. Current Implementation:
+     Selectboxes for State (13 demo states), District (5 demo districts per
+     state), Market (3 demo markets per state), Commodity (15 demo crops),
+     plus `From Date` (2026-01-01) and `To Date` (today = 2026-12-01).
+     Note: Changing District currently does NOT filter Market (calls state-only
+     get_markets_for_state). Also lacks an "All" option for State/District/Market.
+  2. Status: DEMONSTRATION / HARDCODED.
+  3. Correct Data Source:
+     mandi_prices_selected_crops.parquet hierarchy (33 States, 607 Districts,
+     normalized Markets, 9 approved Commodities).
+  4. Required Calculation:
+     Build cached `State -> District -> Market_Norm` mapping and map 9 friendly
+     crop names (`Rice`, `Cotton`, `Arhar/Tur`, etc.) via `COMMODITY_NAME_MAPPING`.
+     Default Date Range to observed dataset bounds or `2026-01-01` to `2026-04-20`
+     (with a quick Year/Preset selector: `2026 Partial`, `2025`, `2020`, `2015`, `All Years`).
+  5. Filtering & Performance Considerations:
+     Use `@st.cache_resource` / `@st.cache_data` to load slimmed columns +
+     normalized `Market_Norm` once (~0.4s initial load), allowing instant (<30ms)
+     cascading State -> District -> Market filtering and date-range slicing.
+  6. Limitations: 2026 dates only span Jan 1–Apr 20; warn clearly if a user
+     selects an empty date gap (e.g., 2022–2024 or post-Apr 20 2026).
+
+C. SUMMARY KPI CARDS (Lines 45–63)
+----------------------------------
+  1. Current Implementation:
+     - Card 1: Average Modal Price (from hardcoded `get_crop_price_comparison()`)
+     - Card 2: Highest Modal Price (hardcoded)
+     - Card 3: Lowest Modal Price (hardcoded)
+     - Card 4: Total Mandi Arrivals = `"14,850 Quintals"` (completely fabricated!)
+  2. Status: DEMONSTRATION / FABRICATED.
+  3. Correct Data Source: Filtered rows of `mandi_prices_selected_crops.parquet`.
+  4. Required Calculations (in ₹/quintal):
+     - Card 1: `Mean` & `Median` Modal_Price (`₹{median:,.0f}/qtl`, delta `Mean: ₹{mean:,.0f}/qtl`)
+     - Card 2: `Max` observed price (`Max_Price.max(skipna=True)` or `Modal_Price.max()`)
+     - Card 3: `Min` observed price (`Min_Price.min(skipna=True)` or `Modal_Price.min()`)
+     - Card 4 (REPLACEMENT): **Price Quote Records & Active Mandis**
+       (`f"{len(filtered):,} Quotes"`, delta `f"{filtered['Market_Norm'].nunique():,} active mandis"`)
+       — NEVER fabricate "Quintals" or supply tonnage.
+  5. Performance Considerations: Vectorized NumPy/Pandas aggregations (<5ms).
+  6. Limitations: Handle empty filtered slices safely (show `—` / empty notice,
+     never `0`).
+
+D. TAB 1: "📈 Price Trends" (Lines 77–86)
+-----------------------------------------
+  1. Current Implementation:
+     Calls `get_monthly_price_data(crop)` generating random integers around a
+     base price with synthetic `±12%` Min/Max bands; ignores State, District,
+     Market, and Date filters!
+  2. Status: DEMONSTRATION / RANDOMIZED.
+  3. Correct Data Source: Filtered `mandi_prices_selected_crops.parquet`.
+  4. Required Calculations:
+     - Aggregate observed `Arrival_Date` (by Date when <= 180 days span, or by
+       `Year-Month` across multi-year spans) computing median/mean `Modal_Price`
+       and `Min_Price` / `Max_Price` (or 25th/75th percentiles) in ₹/quintal.
+     - Also display a Market-level vs State/National benchmark note if a single
+       mandi has sparse arrivals.
+  5. Performance Considerations: Groupby on pre-filtered slice; plot observed
+     periods only without zero-filling absent dates/years.
+  6. Limitations: Multi-year gaps (2016–2019, 2021–2024) must appear as discrete
+     observed periods or categorical/gap-aware axes without fake bridges.
+
+E. TAB 2: "🌾 Crop Comparison" (Lines 89–97)
+--------------------------------------------
+  1. Current Implementation:
+     Calls `get_crop_price_comparison()` returning hardcoded prices for 8 crops
+     (including Chilli and Groundnut).
+  2. Status: DEMONSTRATION / HARDCODED.
+  3. Correct Data Source: `mandi_prices_selected_crops.parquet` across the
+     9 approved commodities (filtered by active State/District/Date Range, or
+     State/All-India when a single mandi lacks all 9 crops).
+  4. Required Calculations:
+     Group by `Commodity` computing: `25th Pct` (or Min), `Median Modal_Price`,
+     `Mean Modal_Price`, `75th Pct` (or Max), and `Observation Count` (₹/quintal).
+     Render `grouped_bar_chart` + clean summary `st.dataframe`.
+  5. Performance Considerations: Can leverage `services/dashboard_service.py::get_mandi_price_summaries()`
+     for national baseline or compute filtered slice dynamically.
+  6. Limitations: Extreme outliers (e.g., Onion ₹3,00,000/qtl) make raw Max
+     unreadable on bar charts; use Median Modal Price vs 25th/75th IQR or Mean
+     in ₹/quintal and show full Min/Max in the accompanying table.
+
+F. TAB 3: "🏪 Market-wise Analysis" (Lines 100–111)
+--------------------------------------------------
+  1. Current Implementation:
+     Hardcodes 5 markets (`Lasalgaon APMC`, `Pune Mandi`, `Nashik APMC`,
+     `Azadpur Mandi`, `Vashi APMC`) with fake multipliers `[1.0, 1.04, 0.98, 1.08, 1.02]`.
+  2. Status: DEMONSTRATION / HARDCODED.
+  3. Correct Data Source: `mandi_prices_selected_crops.parquet` grouped by
+     normalized `Market_Norm` (+ `District`, `State`) for the selected Commodity
+     and Date Range (scoped to active State/District, or top 15 markets by
+     observation count).
+  4. Required Calculations:
+     Compute `Median Modal_Price`, `Mean Modal_Price`, `Min/Max`, and
+     `Observations` per market (₹/quintal), sorted by observation count or
+     median rate, rendered as bar chart + ranked APMC table.
+  5. Performance Considerations: Limit bar chart to Top 15–20 markets by volume
+     of quotes so Plotly labels stay readable; expose full table in `st.dataframe`.
+  6. Limitations: Markets reporting only 1–2 anomalous days should be visible in
+     the table with observation counts (`Observations`) so users see sample size.
+
+G. TAB 4: "🚚 Supply & Arrivals" (Lines 114–122)
+------------------------------------------------
+  1. Current Implementation:
+     Calls `get_market_arrivals_data()` returning `np.random.randint(1500, 9000, 12)`
+     labeled `"Monthly Commodity Arrivals at Regulated Wholesale Markets (Quintals)"`.
+  2. Status: DEMONSTRATION / FABRICATED (NO QUANTITY COLUMN EXISTS).
+  3. Correct Data Source: Genuine observation counts (`Arrival_Date` trading
+     sessions / price records) from `mandi_prices_selected_crops.parquet`.
+  4. Required Calculations:
+     Rename Tab 4 cleanly to `"📅 Reporting Frequency"` / `"📊 Market Activity & Coverage"`
+     (keeping tab position & icon): aggregate **Price Quote Records** and
+     **Distinct Active Mandis Reporting** per Month/Year.
+     Explicitly state: *"Agmarknet price parquet contains daily modal/min/max
+     rates without physical arrival tonnage (quintals); chart shows verified
+     price reporting activity."*
+  5. Performance Considerations: Fast groupby count (`size()`, `nunique()`).
+  6. Limitations: Physical quintal supply volumes are genuinely absent from
+     project raw data (`mandi_daily_2015/2020/2025/2026.parquet`).
+
+H. TAB 5: "📅 Seasonal Patterns" (Lines 125–137)
+------------------------------------------------
+  1. Current Implementation:
+     Hardcodes 4 quarters (`Q1–Q4`) with fabricated multipliers `[1.0, 0.93, 0.88, 1.07]`.
+  2. Status: DEMONSTRATION / FABRICATED.
+  3. Correct Data Source: `mandi_prices_selected_crops.parquet` grouped by
+     agricultural Season (`Kharif`: Jun–Oct, `Rabi`: Nov–Mar, `Zaid`: Apr–May)
+     and Calendar Quarter (`Q1–Q4`) for the selected Commodity & geographic filter.
+  4. Required Calculations:
+     Compute genuine `Median Modal_Price`, `Mean Modal_Price`, `IQR (25th–75th)`,
+     and `Record Count` per Season and Quarter (₹/quintal).
+  5. Performance Considerations: Fast vectorized `.dt.month` / `.dt.quarter` groupby.
+  6. Limitations: When filtered strictly to 2026 (`Jan 1 – Apr 20`), only `Q1`
+     and partial `Q2 (Apr 1–20)` exist (`Rabi` and partial `Zaid`). Absent
+     quarters/seasons must show as unavailable rather than ₹0.
+
+--------------------------------------------------------------------------------
+4. RECOMMENDED IMPLEMENTATION PLAN (PHASE 4 STEP 4.3F)
+--------------------------------------------------------------------------------
+Step 1: Create Cached Market Insights Service (`services/market_service.py`)
+  - Cache slimmed `mandi_prices_selected_crops.parquet` read with pre-normalized
+    `Market_Norm` (using `normalize_apmc_name()`) and agricultural `Season`.
+  - Provide clean cached hierarchy & query functions:
+    * `get_market_filter_metadata()`: 9 crops, 33 states, `State -> Districts`,
+      `(State, District) -> Normalized Markets`, `date_min`, `date_max`, `years`.
+    * `query_market_insights(...)`: filters cleanly by State/District/Market (each
+      supporting `"All"`), Commodity, and Date Range, returning KPIs, time-series
+      trends, 9-commodity comparison, inter-mandi ranking, reporting frequency,
+      and seasonal/quarterly summaries — all strictly from real rows with
+      missing/partial-year safeguards.
+  - Handle missing/corrupted parquet files with explicit `MarketDataError`.
+
+Step 2: Integrate `pages/p4_market.py` (Preserving Existing Design)
+  - Remove all imports from `utils/sample_data.py` and `demo_banner()`.
+  - Keep existing filter expander, 4-card `metric_row`/`stat_card` row, 5 tabs,
+    `section_title()`, `bar_chart` / `line_chart` / `grouped_bar_chart`, and
+    bottom `info_panel`.
+  - Add `"All States"` / `"All Districts"` / `"All Mandis"` options + Year quick
+    preset (`All Observed Years`, `2026 (Jan–Apr 20)`, `2025`, `2020`, `2015`).
+  - Explicitly label prices in `₹/quintal`, distinguish historical observations
+    from ML predictions, replace fabricated quintal arrivals with quote counts,
+    and render safe empty states & error banners.
+
+Step 3: Verification Suite
+  - Test cascading filters, 9 approved crops only, partial 2026 bounds, zero
+    missing-date zero-filling, zero fabricated arrival volumes, inter-mandi
+    normalization, missing/corrupted parquet handling, and full 8-route app
+    navigation.
+================================================================================

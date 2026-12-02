@@ -1,0 +1,236 @@
+================================================================================
+FARMSATHI PRO: PHASE 5, STEP 1 — SECURITY AND DEPENDENCY AUDIT REPORT
+================================================================================
+Audit Date: December 2, 2026
+Workspace: c:\Users\udayr\FarmSathi pro
+Deliverable: datasets/reports/phase5_security_dependency_audit.txt
+Edit Policy: Read-only audit; zero source, dependency, model, or dataset edits.
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY & OVERALL POSTURE
+--------------------------------------------------------------------------------
+A pre-deployment security, dependency, data/model safety, and configuration
+audit was performed across app.py, all 8 Streamlit pages, all 4 service modules,
+shared components/utilities, configuration files, and installed Python packages.
+
+Severity Summary:
+  - Critical:      0 findings
+  - High:          2 findings (Stored/Reflected HTML injection via unescaped
+                   custom inputs in unsafe_allow_html blocks; missing .gitignore)
+  - Medium:        4 findings (Unverified joblib/pickle deserialization checksums;
+                   CSV formula injection risk in exports; unpinned >= package
+                   specifiers; 50 deprecated use_container_width usages)
+  - Low:           5 findings (Filesystem path disclosure in st.error messages;
+                   unbounded custom string length; minimal .streamlit/config.toml
+                   hardening; unrestricted session_state test-path overrides;
+                   unused statsmodels/training deps & absent pip-audit CVE scan)
+  - Informational: 5 verified controls (parameterized SQLite queries, zero
+                   hardcoded secrets, clean pip check & package co-imports,
+                   leakage-free inference/static JS, deployment artifact sizing)
+
+No Critical vulnerabilities or active data-leakage flaws were discovered, but
+the 2 High and 4 Medium findings should be remediated prior to public deployment.
+
+--------------------------------------------------------------------------------
+2. DEPENDENCY & COMPATIBILITY AUDIT
+--------------------------------------------------------------------------------
+2.1 Inspected requirements.txt vs. Installed Environment
+Verified package versions in current Python environment:
+  - streamlit     : 1.67.0   (requirements.txt: >=1.35.0)
+  - pandas        : 3.1.1    (requirements.txt: >=2.0.0)
+  - numpy         : 2.5.4    (requirements.txt: >=1.26.0)
+  - plotly        : 7.2.0    (requirements.txt: >=5.20.0)
+  - scikit-learn  : 1.9.1    (requirements.txt: >=1.4.0)
+  - xgboost       : 3.4.1    (requirements.txt: >=2.0.0)
+  - lightgbm      : 4.7.0    (requirements.txt: >=4.0.0)
+  - statsmodels   : 0.15.0   (requirements.txt: >=0.14.0)
+  - joblib        : 1.6.0    (requirements.txt: >=1.3.0)
+  - pyarrow       : 26.0.1   (requirements.txt: >=14.0.0)
+  - catboost      : 1.2.10   (installed; used only in ml_training/ scripts)
+  - pip-audit     : NOT_INSTALLED
+
+Compatibility Checks Executed:
+  - `pip check` -> exit code 0: "No broken requirements found."
+  - Co-import test (`catboost, xgboost, lightgbm, sklearn, pyarrow, pandas,
+    numpy, plotly, streamlit, statsmodels, joblib`) -> exit code 0 ("All
+    imports OK! catboost: 1.2.10").
+  - Runtime AST import scan (app.py, pages/*.py, services/*.py, components/*.py,
+    utils/*.py): external runtime packages used are streamlit, pandas, numpy,
+    plotly, xgboost, lightgbm, joblib, pyarrow (via pandas.read_parquet), and
+    scikit-learn (for deserialized model dependencies).
+
+2.2 Dependency Findings
+  [MEDIUM] DEP-MED-01: Unpinned Minimum-Only Bounds in requirements.txt
+    - Evidence: requirements.txt uses open-ended `>=` constraints without upper
+      major-version caps or a pinned lockfile.
+    - Risk: Fresh cloud/Docker installs may pull future major versions (e.g.,
+      pandas/scikit-learn/xgboost bumps) incompatible with saved .joblib models
+      or deprecated Streamlit APIs.
+    - Recommended Fix: Pin exact tested versions in a constraints/lock file or
+      constrain upper major bounds (e.g., streamlit>=1.35,<2.0;
+      pandas>=2.0,<4.0; numpy>=1.26,<3.0; scikit-learn>=1.4,<2.0;
+      xgboost>=2.0,<4.0; lightgbm>=4.0,<5.0; pyarrow>=14.0,<27.0;
+      joblib>=1.3,<2.0; plotly>=5.20,<8.0).
+
+  [MEDIUM] DEP-MED-02: Deprecated Streamlit Parameter `use_container_width`
+    - Evidence: 50 occurrences found via Select-String across 9 runtime files:
+      p5_analytics.py (14), p4_market.py (10), p7_reports.py (9),
+      p1_dashboard.py (5), p6_history.py (4), p2_yield.py (3), p3_price.py (3),
+      components/header.py (1), components/sidebar.py (1).
+    - Risk: Streamlit 1.67.0 emits deprecation warnings ("use_container_width
+      will be removed after 2025-12-31. Replace with width='stretch'").
+    - Recommended Fix: Migrate all 50 calls from `use_container_width=True` to
+      `width="stretch"`. Verified zero occurrences of `st.experimental_*`,
+      `applymap`, `utcfromtimestamp`, or `use_column_width`.
+
+  [LOW] DEP-LOW-01: Dependency Scope & Unverified CVE Advisory DB Status
+    - Evidence: `statsmodels` (0.15.0) in requirements.txt is referenced only by
+      unused `components/charts.py::scatter_chart(trendline="ols")`; `catboost`
+      (1.2.10) and `psutil` appear only in `ml_training/` and `data_processing/`.
+      Additionally, `pip-audit` is NOT_INSTALLED in the environment.
+    - Risk: Extra install weight from statsmodels if unused; third-party package
+      CVE status against live PyPI advisories cannot be claimed verified offline.
+    - Recommended Fix: Run `pip install pip-audit && pip-audit` in a connected
+      CI/build step prior to deployment; split training-only packages (catboost,
+      psutil) into `requirements-dev.txt`; optionally drop `statsmodels` if
+      `scatter_chart` is retired.
+
+--------------------------------------------------------------------------------
+3. SECURITY AUDIT FINDINGS
+--------------------------------------------------------------------------------
+  [HIGH] SEC-HIGH-01: Stored & Reflected HTML Injection (XSS Risk) via
+         `unsafe_allow_html=True` with Unescaped User Inputs
+    - Evidence:
+      1. Custom inputs in pages/p2_yield.py (lines 127, 141: custom state/
+         district) and pages/p3_price.py (lines 126, 137, 150, 163: custom
+         variety/state/district/market) accept arbitrary strings without HTML
+         escaping.
+      2. components/cards.py::result_card() (lines 55-70) interpolates detail
+         values (e.g., `res["location"]`, `res["market"]`, `variety`) directly
+         into HTML inside `st.markdown(..., unsafe_allow_html=True)`.
+      3. Those values are persisted in SQLite (`services/history_service.py`)
+         and later rendered unescaped inside HTML cards on
+         pages/p1_dashboard.py (lines 259-279, `fs-activity-item` with
+         `unsafe_allow_html=True`), creating a persistent/stored HTML injection
+         vector in shared multi-user deployments.
+    - Recommended Fix: Wrap every dynamic value rendered in `unsafe_allow_html`
+      blocks (components/cards.py, pages/p1_dashboard.py, utils/helpers.py) with
+      `html.escape(str(val), quote=True)` and reject angle brackets `<`/`>` in
+      location/market text inputs.
+
+  [MEDIUM] SEC-MED-01: Unverified Pickle Deserialization of Model Artifacts
+    - Evidence: services/prediction_engine.py lines 180 & 188 call
+      `joblib.load(YIELD_MODEL_PATH)` and `joblib.load(PRICE_MODEL_PATH)`.
+    - Risk: `joblib.load` uses Python's pickle protocol, which can execute
+      arbitrary code if saved `.joblib` files on disk are modified by an
+      attacker. (Current mitigation: paths are strictly fixed relative to
+      BASE_DIR and never supplied by users.)
+    - Recommended Fix: Verify SHA-256 checksums of `.joblib` artifacts against a
+      tracked manifest before `joblib.load()`, or export production models to
+      non-pickle native formats (`xgb.Booster.load_model` JSON/UBJ and LightGBM
+      native text/model_file).
+
+  [MEDIUM] SEC-MED-02: CSV Formula / Spreadsheet Injection in Downloads
+    - Evidence: pages/p6_history.py (line 209) and pages/p7_reports.py (lines
+      113, 127, 394) export user-entered `State`, `District`, `Market`, etc. via
+      `to_csv(index=False)` directly into `st.download_button`.
+    - Risk: Custom strings starting with `=`, `+`, `-`, `@`, `\t`, or `\r` may
+      execute spreadsheet formulas when opened in Excel or LibreOffice Calc.
+    - Recommended Fix: Sanitize string cells beginning with `('=', '+', '-', '@',
+      '\t', '\r')` by prefixing `'` in a shared CSV export helper.
+
+  [LOW] SEC-LOW-01: Local Filesystem Path & Exception Disclosure in UI Errors
+    - Evidence: services/history_service.py (line 66), dashboard_service.py
+      (lines 120, 150, 255, 332), market_service.py (lines 106, 111), and
+      prediction_engine.py (lines 179, 187) embed full local paths (`C:\Users\
+      udayr\FarmSathi pro\...`) in raised errors, which pages surface verbatim
+      via `st.error(f"... {exc}")`.
+    - Recommended Fix: Log full tracebacks/paths to server logs and render
+      sanitized generic error summaries in the UI.
+
+  [LOW] SEC-LOW-02: Unbounded String Length on Custom Text Inputs
+    - Evidence: Custom `text_input` controls (p2_yield.py, p3_price.py) and
+      `_validate_prediction_inputs()` (services/history_service.py:105-139) do
+      not enforce `max_chars` or max field length (e.g., 100 chars).
+    - Recommended Fix: Add `max_chars=100` to UI text inputs and enforce bounded
+      lengths inside `services/history_service.py`.
+
+  [LOW] CFG-LOW-02: Unvalidated `st.session_state` Test Path Overrides
+    - Evidence: Pages check `st.session_state.get("_history_db_path")`,
+      `_market_parquet_path`, `_yield_parquet_path`, `_price_parquet_path`,
+      `_yield_metrics_path`, `_price_metrics_path`. While `session_state` is
+      server-side and not bound to user widgets, unrestricted arbitrary paths in
+      session state violate defense-in-depth.
+    - Recommended Fix: Gate `_..._path` overrides behind an explicit test-mode
+      environment variable or validate paths stay within approved directories.
+
+  [INFO] INFO-01: SQLite Operations & Query Parameterization Verified
+    - Evidence: services/history_service.py uses parameterized `?` placeholders
+      on all SQL reads/writes (lines 220, 234, 274, 332, 355, 360), strict table
+      `CHECK` and `UNIQUE` constraints, `_validate_prediction_inputs()` typing/
+      bounds checks, and fixed `HISTORY_COLUMNS` column list (no user input in
+      SQL structure). Duplicate writes on reruns/callbacks are prevented via
+      unique `event_key`, `dedupe_window_seconds=3`, and cleared session tokens.
+
+  [INFO] INFO-02: Secrets & Credentials Exposure Scan Clean
+    - Evidence: `Get-ChildItem -Force` and `Select-String` across all Python
+      files found zero `.env`, `.streamlit/secrets.toml`, `os.environ` secrets,
+      API keys, passwords, or private keys in the codebase or reports.
+
+--------------------------------------------------------------------------------
+4. DATA, MODEL SAFETY & CONFIGURATION AUDIT
+--------------------------------------------------------------------------------
+  [HIGH] CFG-HIGH-01: Missing `.gitignore` & Large Deployment Artifacts
+    - Evidence: `.gitignore` does NOT exist in repository root. Meanwhile,
+      `data/prediction_history.db` (runtime SQLite store), `__pycache__/`,
+      `catboost_info/`, `datasets/processed/mandi_prices_all_years.parquet`
+      (168.87 MB, unused by runtime UI), and non-deployed `.joblib` models
+      (`price_random_forest_regressor.joblib` 79.98 MB,
+      `yield_random_forest_regressor.joblib` 67.31 MB) reside in the workspace.
+    - Risk: Sensitive user/runtime DBs, local secrets (if added later), cache
+      files, and >100 MB non-runtime binaries can be committed accidentally,
+      breaking GitHub pushes (100 MB limit) and bloating cloud builds.
+    - Recommended Fix: Create `.gitignore` excluding `__pycache__/`, `.venv/`,
+      `.env`, `.streamlit/secrets.toml`, `data/*.db*`, `catboost_info/`, and
+      optional non-runtime large artifacts; exclude `mandi_prices_all_years.parquet`
+      and unused `.joblib` candidate models from runtime deployment bundles
+      (live app only needs ~5.36 MB of model artifacts + ~36 MB of Parquets).
+
+  [LOW] CFG-LOW-01: Production Hardening Options in `.streamlit/config.toml`
+    - Evidence: `.streamlit/config.toml` sets `[theme]`, `headless = true`,
+      `port = 8501`, and `gatherUsageStats = false`, but omits `[client]
+      showErrorDetails = false` and `toolbarMode = "minimal"`.
+    - Recommended Fix: Add production `[client]` hardening settings before public
+      hosting while keeping local dev toggles documented.
+
+  [INFO] INFO-04 & INFO-05: Data/Model Safety Verified
+    - `validate_artifacts_exist()` checks disk existence before every inference;
+      missing/corrupted DBs, missing datasets, missing models, and invalid
+      inputs render explicit `st.error`/`st.warning` without crashing or writing
+      corrupt DB rows (verified 10/10 in `scripts/test_phase4_final_e2e.py`).
+    - Zero `st.file_uploader`, `eval()`, `exec()`, `subprocess`, or dynamic JS
+      execution from user input (`assets/scripts/interactions.js` is static).
+    - Zero target or future leakage verified in `services/prediction_engine.py`.
+
+--------------------------------------------------------------------------------
+5. TEST & CHECK RESULTS EXECUTED DURING THIS AUDIT
+--------------------------------------------------------------------------------
+  1. `pip check`
+     -> Exit code 0: "No broken requirements found."
+  2. Package Version & Co-Import Verification (`streamlit 1.67.0`, `pandas 3.1.1`,
+     `numpy 2.5.4`, `plotly 7.2.0`, `scikit-learn 1.9.1`, `xgboost 3.4.1`,
+     `lightgbm 4.7.0`, `catboost 1.2.10`, `statsmodels 0.15.0`,
+     `pyarrow 26.0.1`, `joblib 1.6.0`)
+     -> Exit code 0 ("All imports OK! catboost: 1.2.10"). (`pip-audit`: NOT_INSTALLED)
+  3. Static Security, Secret, Deprecation & Import Scans (`ast`, `Select-String`,
+     `Get-ChildItem -Force`)
+     -> Zero hardcoded secrets, zero `file_uploader`, zero `eval`/`exec`/`pickle`
+     -> Identified 50 `use_container_width` calls, missing `.gitignore`,
+        unescaped custom inputs in HTML cards/activity feed, and unescaped CSVs.
+  4. Runtime E2E Reliability Reference (most recent Phase 4 baseline, unchanged):
+     `python scripts/test_phase4_final_e2e.py` -> 10/10 PASSED, 0 FAILED (exit 0)
+     plus all 7 Phase 4 integration suites exited 0.
+
+================================================================================
+END OF PHASE 5 STEP 1 SECURITY AND DEPENDENCY AUDIT
+================================================================================

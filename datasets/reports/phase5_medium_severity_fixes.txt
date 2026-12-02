@@ -1,0 +1,159 @@
+================================================================================
+FARMSATHI PRO: PHASE 5, STEP 3 — MEDIUM-SEVERITY REMEDIATION REPORT
+================================================================================
+Report Date: December 2, 2026
+Workspace: c:\Users\udayr\FarmSathi pro
+Deliverable: datasets/reports/phase5_medium_severity_fixes.txt
+
+--------------------------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+All four Medium-severity findings identified in the Phase 5 Step 1 audit
+(`SEC-MED-01`, `SEC-MED-02`, `DEP-MED-01`, `DEP-MED-02`) have been implemented
+and verified without modifying trained models, retraining, changing model
+features/predictions, modifying datasets or SQLite history, or implementing
+Low-severity findings.
+
+All targeted tests and regressions passed after the final edits:
+  - Phase 5 Step 3 Medium Remediation Suite: 6/6 PASSED, 0 FAILED (exit 0)
+  - Phase 5 Step 2 High Security Suite:      5/5 PASSED, 0 FAILED (exit 0)
+  - Phase 4 Final E2E Regression Suite:     10/10 PASSED, 0 FAILED (exit 0)
+
+--------------------------------------------------------------------------------
+2. FILES CHANGED & CREATED
+--------------------------------------------------------------------------------
+Created Files:
+  1. ml_training/saved_models/model_artifact_hashes.json
+     - Static SHA-256 checksum manifest generated from the trusted production
+       .joblib files (`yield_xgboost_regressor.joblib` and
+       `price_lightgbm_regressor.joblib`). Never regenerated at runtime.
+  2. requirements-dev.txt
+     - Separates training/development-only dependencies (`catboost>=1.2.0,<2.0.0`,
+       `psutil>=5.9.0,<8.0.0`) from runtime requirements via `-r requirements.txt`.
+  3. constraints.txt
+     - Exact pinned versions matching the verified Python 3.13.7 working
+       environment for reproducible installs (`pip install -r requirements.txt -c constraints.txt`).
+  4. scripts/test_phase5_medium_remediation.py
+     - Dedicated test suite covering SHA-256 verification/rejection, CSV formula
+       neutralization, numeric preservation, bounded dependencies, and zero
+       remaining `use_container_width` occurrences.
+
+Modified Files:
+  5. services/prediction_engine.py & services/__init__.py
+     - Added `ModelIntegrityError`, `MODEL_HASH_MANIFEST_PATH`,
+       `load_model_hash_manifest()`, `verify_model_artifact_hash()`, and SHA-256
+       verification prior to `joblib.load()` in `load_yield_model()`,
+       `load_price_model()`, `predict_crop_yield()`, and `predict_crop_price()`.
+     - Added `"model_hash_manifest"` check to `validate_artifacts_exist()`.
+  6. utils/formatting.py
+     - Added `sanitize_csv_cell()` and `sanitize_dataframe_for_csv()` to
+       neutralize formula injection payloads while keeping numeric columns,
+       dates, column headers, and normal text untouched.
+  7. pages/p6_history.py & pages/p7_reports.py
+     - Routed all CSV download exports (`farmsathi_prediction_history_*.csv`,
+       `farmsathi_crop_yield_report_*.csv`, `farmsathi_crop_price_report_*.csv`,
+       `farmsathi_prediction_history_report_*.csv`, `farmsathi_model_evaluation_*.csv`,
+       and `farmsathi_agricultural_market_summary_*.csv`) through
+       `sanitize_dataframe_for_csv()` / `sanitize_csv_cell()`.
+  8. requirements.txt
+     - Bounded all 10 runtime dependencies with tested lower (`>=`) and upper
+       (`<`) major-version limits matching the current working environment.
+  9. DEP-MED-02 UI Migration (50 occurrences across 9 files):
+     - Migrated `use_container_width=True` -> `width="stretch"` in:
+       * components/header.py (1)
+       * components/sidebar.py (1)
+       * pages/p1_dashboard.py (5)
+       * pages/p2_yield.py (3)
+       * pages/p3_price.py (3)
+       * pages/p4_market.py (10)
+       * pages/p5_analytics.py (14)
+       * pages/p6_history.py (4)
+       * pages/p7_reports.py (9)
+
+--------------------------------------------------------------------------------
+3. REMEDIATION IMPLEMENTATION DETAILS
+--------------------------------------------------------------------------------
+1. SEC-MED-01: Model Artifact SHA-256 Integrity Verification
+   - Expected digests recorded in `ml_training/saved_models/model_artifact_hashes.json`:
+     * yield_model (`yield_xgboost_regressor.joblib`):
+       `8cb05ee5b3aa936315e4b2cb583b4118bed9f658ba2bce37893dfb600d0c2b5e`
+     * price_model (`price_lightgbm_regressor.joblib`):
+       `64341c75182767ca30ce3ef3410c1183c19653c0263f69a15eeab0b3cfa8196d`
+   - `verify_model_artifact_hash()` verifies file existence, reads the static
+     manifest without regenerating it, validates 64-hex SHA-256 format, and
+     uses `hmac.compare_digest()` BEFORE `joblib.load()` runs.
+   - Tampered, corrupted, unexpected, or missing-manifest artifacts raise
+     `ModelIntegrityError` / `FileNotFoundError` before unpickling (`load_calls == 0`
+     verified via spy test).
+   - Security Limitation Explicitly Documented: SHA-256 hash verification detects
+     accidental corruption and post-build file modification prior to
+     deserialization, but does not make an untrusted pickle payload safe if an
+     attacker can modify both `.joblib` artifacts and the manifest together.
+
+2. SEC-MED-02: CSV Formula Injection Neutralization
+   - `sanitize_csv_cell()` checks string cells starting with `=`, `+`, `-`, `@`,
+     ASCII control characters (`ord < 32`), or leading whitespace/control chars
+     followed by `=`, `+`, `-`, `@`, prepending `'` on export.
+   - Numeric columns (`int`, `float`, including negative numbers like `-1.25`),
+     column headers, ISO dates (`2026-04-15`), `None`/`NaN`, and standard
+     agricultural names (`Arhar/Tur`, `Lasalgaon APMC`) remain untouched.
+   - UI `st.dataframe` views continue displaying clean unprefixed text; escaping
+     applies specifically to serialized CSV export downloads.
+
+3. DEP-MED-01: Bounded Dependencies & Reproducible Constraints
+   - `requirements.txt` bounds:
+     * `streamlit>=1.35.0,<2.0.0`       (installed: 1.67.0)
+     * `pandas>=2.0.0,<4.0.0`           (installed: 3.1.1)
+     * `numpy>=1.26.0,<3.0.0`           (installed: 2.5.4)
+     * `plotly>=5.20.0,<8.0.0`          (installed: 7.2.0)
+     * `scikit-learn>=1.4.0,<2.0.0`     (installed: 1.9.1)
+     * `xgboost>=2.0.0,<4.0.0`          (installed: 3.4.1)
+     * `lightgbm>=4.0.0,<5.0.0`         (installed: 4.7.0)
+     * `statsmodels>=0.14.0,<1.0.0`     (installed: 0.15.0)
+     * `joblib>=1.3.0,<2.0.0`           (installed: 1.6.0)
+     * `pyarrow>=14.0.0,<27.0.0`        (installed: 26.0.1)
+   - `requirements-dev.txt` isolates training/system tools (`catboost`, `psutil`).
+   - `constraints.txt` pins exact verified versions across all 12 runtime/dev packages.
+
+4. DEP-MED-02: Streamlit `use_container_width` Migration
+   - Inspected all 50 occurrences across `st.button`, `st.plotly_chart`, and
+     `st.dataframe` (all verified in Streamlit 1.67.0 signatures to support
+     `width="stretch"`).
+   - Replaced all 50 occurrences with `width="stretch"`. Subsequent full E2E
+     and security AppTest runs emitted zero `use_container_width` deprecation
+     warnings in logs.
+
+--------------------------------------------------------------------------------
+4. TESTS EXECUTED & ACTUAL RESULTS (POST-FINAL-EDIT)
+--------------------------------------------------------------------------------
+1. `python scripts/test_phase5_medium_remediation.py` -> exit code 0 (6/6 PASSED)
+   - [PASS] 1. Valid production .joblib artifacts pass SHA-256 & predict
+             (yield_sha=8cb05ee5b3aa..., price_sha=64341c751827..., y=3.0966, p=1667.67)
+   - [PASS] 2. Tampered/corrupted artifacts rejected BEFORE joblib.load()
+             (load_calls=0, rej_y=True, rej_p=True, rej_inf_y=True, rej_inf_p=True)
+   - [PASS] 3. CSV formula payloads neutralized & numeric values preserved
+             (safe_prefixed=True, unchanged_ok=True, val0=-1.25)
+   - [PASS] 4. p6_history & p7_reports CSV builders escape formulas end-to-end
+   - [PASS] 5. Bounded requirements.txt, constraints.txt & pip check
+             (reqs=10, dev=True, unbounded=[], incompatible=[], pip_check=0)
+   - [PASS] 6. Zero remaining use_container_width (50 migrated to width='stretch')
+
+2. `python scripts/test_phase4_final_e2e.py` -> exit code 0 (10/10 PASSED, 0 FAILED)
+   - Zero `use_container_width` deprecation warnings emitted.
+
+3. `python scripts/test_phase5_high_security.py` -> exit code 0 (5/5 PASSED, 0 FAILED)
+
+--------------------------------------------------------------------------------
+5. REMAINING LIMITATIONS & DEFERRED ITEMS
+--------------------------------------------------------------------------------
+- `SEC-MED-01` Note: Pickle deserialization risk remains if an adversary has write
+  access to both `.joblib` files and `model_artifact_hashes.json`; native
+  non-pickle serialization (`xgb.Booster.load_model` JSON/UBJ and LightGBM
+  model_file) remains an optional future architecture enhancement.
+- Low-severity audit items (`SEC-LOW-01`, `SEC-LOW-02`, `CFG-LOW-01`,
+  `CFG-LOW-02`, `DEP-LOW-01`) remain intentionally deferred outside Step 3 scope,
+  including offline `pip-audit` advisory check (`NOT_INSTALLED`).
+
+================================================================================
+END OF PHASE 5 STEP 3 MEDIUM-SEVERITY REMEDIATION REPORT
+================================================================================

@@ -122,7 +122,6 @@ def scatter_chart(
 ) -> go.Figure:
     fig = px.scatter(
         df, x=x, y=y, title=title, height=height,
-        trendline="ols",
         color_discrete_sequence=[PRIMARY_FOREST],
     )
     fig.update_traces(marker=dict(size=7, opacity=0.75, color=SECONDARY_GREEN, line=dict(width=1, color="#FFFFFF")))

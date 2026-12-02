@@ -1,0 +1,77 @@
+"""
+FarmSathi Pro – Services Package
+"""
+from .prediction_engine import (
+    ModelIntegrityError,
+    load_yield_model,
+    load_price_model,
+    predict_crop_yield,
+    predict_crop_price,
+    normalize_apmc_name,
+    validate_artifacts_exist,
+    verify_model_artifact_hash,
+    load_model_hash_manifest,
+    get_yield_ui_metadata,
+    get_price_ui_metadata,
+)
+from .history_service import (
+    init_history_db,
+    insert_prediction,
+    get_all_predictions,
+    get_predictions_by_type,
+    get_recent_predictions,
+    get_prediction_counts,
+    clear_predictions,
+)
+from .dashboard_service import (
+    invalidate_dashboard_cache,
+    get_total_yield_predictions,
+    get_total_price_predictions,
+    get_prediction_activity_summary,
+    get_recent_prediction_activities,
+    get_supported_crops,
+    get_crop_yield_statistics,
+    get_mandi_price_summaries,
+    get_model_evaluation_metrics,
+)
+from .market_service import (
+    MarketDataError,
+    load_market_dataset,
+    invalidate_market_cache,
+    get_market_filter_metadata,
+    query_market_insights,
+)
+
+__all__ = [
+    'ModelIntegrityError',
+    'load_yield_model',
+    'load_price_model',
+    'predict_crop_yield',
+    'predict_crop_price',
+    'normalize_apmc_name',
+    'validate_artifacts_exist',
+    'verify_model_artifact_hash',
+    'load_model_hash_manifest',
+    'get_yield_ui_metadata',
+    'get_price_ui_metadata',
+    'init_history_db',
+    'insert_prediction',
+    'get_all_predictions',
+    'get_predictions_by_type',
+    'get_recent_predictions',
+    'get_prediction_counts',
+    'invalidate_dashboard_cache',
+    'get_total_yield_predictions',
+    'get_total_price_predictions',
+    'get_prediction_activity_summary',
+    'get_recent_prediction_activities',
+    'get_supported_crops',
+    'get_crop_yield_statistics',
+    'get_mandi_price_summaries',
+    'get_model_evaluation_metrics',
+    'MarketDataError',
+    'load_market_dataset',
+    'invalidate_market_cache',
+    'get_market_filter_metadata',
+    'query_market_insights',
+]

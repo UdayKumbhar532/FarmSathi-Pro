@@ -1,0 +1,210 @@
+{
+  "pipeline": "Crop Price Advanced ML Models",
+  "target": "Modal_Price",
+  "units": "Rs./Quintal",
+  "train_samples": 2854561,
+  "val_samples": 200206,
+  "test_samples": 102968,
+  "test_known_market_samples": 2088,
+  "test_unseen_market_samples": 100880,
+  "models": {
+    "Ridge Regression": {
+      "status": "SUCCESS",
+      "description": "Standardized Ridge Regression (L2 regularization, alpha=100.0)",
+      "training_time_seconds": 4.08,
+      "memory_rss_delta_mb": -19.1,
+      "saved_model_path": "ml_training\\saved_models\\price_ridge_regression.joblib",
+      "validation_metrics": {
+        "mae": 196.24959640515073,
+        "rmse": 459.7122528560068,
+        "r2": 0.8963218046841579,
+        "wape": 7.682943261837267
+      },
+      "test_metrics": {
+        "overall": {
+          "mae": 297.3380037563555,
+          "rmse": 706.7447022625547,
+          "r2": 0.8592762793777289,
+          "wape": 10.91761157670776
+        },
+        "known_markets": {
+          "mae": 311.1833925453048,
+          "rmse": 694.336932287185,
+          "r2": 0.6798200495083602,
+          "wape": 11.628506195619856
+        },
+        "unseen_markets": {
+          "mae": 297.0514338535866,
+          "rmse": 706.9992163612851,
+          "r2": 0.8608315770089451,
+          "wape": 10.903159048537821
+        }
+      }
+    },
+    "Decision Tree Regressor": {
+      "status": "SUCCESS",
+      "description": "Single CART Decision Tree Regressor (max_depth=14, min_samples_leaf=25)",
+      "training_time_seconds": 79.75,
+      "memory_rss_delta_mb": -729.7,
+      "saved_model_path": "ml_training\\saved_models\\price_decision_tree_regressor.joblib",
+      "validation_metrics": {
+        "mae": 163.23476578476706,
+        "rmse": 385.0055804459961,
+        "r2": 0.9272807620273293,
+        "wape": 6.390451072798971
+      },
+      "test_metrics": {
+        "overall": {
+          "mae": 246.08225993033062,
+          "rmse": 529.5331267978189,
+          "r2": 0.9209997521574556,
+          "wape": 9.035610974368627
+        },
+        "known_markets": {
+          "mae": 422.85267065700054,
+          "rmse": 723.0900117112046,
+          "r2": 0.6527531413984916,
+          "wape": 15.801437410749521
+        },
+        "unseen_markets": {
+          "mae": 242.42349092163428,
+          "rmse": 524.7733388541436,
+          "r2": 0.9233263097091547,
+          "wape": 8.898061336822694
+        }
+      }
+    },
+    "Random Forest Regressor": {
+      "status": "SUCCESS",
+      "description": "Random Forest Ensemble (80 trees, max_depth=18, subsampled max_samples=250k)",
+      "training_time_seconds": 311.42,
+      "memory_rss_delta_mb": -126.17,
+      "saved_model_path": "ml_training\\saved_models\\price_random_forest_regressor.joblib",
+      "validation_metrics": {
+        "mae": 160.4192775519147,
+        "rmse": 374.44890044114896,
+        "r2": 0.9312139470492518,
+        "wape": 6.280227985752626
+      },
+      "test_metrics": {
+        "overall": {
+          "mae": 229.16293764759916,
+          "rmse": 484.6483023143655,
+          "r2": 0.9338247520653354,
+          "wape": 8.414369873364397
+        },
+        "known_markets": {
+          "mae": 405.2550001837348,
+          "rmse": 747.6160808390396,
+          "r2": 0.628797520038705,
+          "wape": 15.143836057242025
+        },
+        "unseen_markets": {
+          "mae": 225.51820899399638,
+          "rmse": 477.6786808539999,
+          "r2": 0.9364706285054966,
+          "wape": 8.277559441826767
+        }
+      }
+    },
+    "XGBoost Regressor": {
+      "status": "SUCCESS",
+      "description": "Extreme Gradient Boosting (300 hist trees, depth=8, lr=0.08, native NaN handling)",
+      "training_time_seconds": 104.36,
+      "memory_rss_delta_mb": -125.32,
+      "saved_model_path": "ml_training\\saved_models\\price_xgboost_regressor.joblib",
+      "validation_metrics": {
+        "mae": 172.47547538925178,
+        "rmse": 533.9664427372035,
+        "r2": 0.8601240015823624,
+        "wape": 6.752214097492293
+      },
+      "test_metrics": {
+        "overall": {
+          "mae": 242.20154250228435,
+          "rmse": 520.2873267100617,
+          "r2": 0.9237344019318399,
+          "wape": 8.893119382365182
+        },
+        "known_markets": {
+          "mae": 321.79800745353845,
+          "rmse": 595.1001288607795,
+          "r2": 0.7648019649540901,
+          "wape": 12.025160124400916
+        },
+        "unseen_markets": {
+          "mae": 240.55406610638607,
+          "rmse": 518.6248780198944,
+          "r2": 0.9251124655259895,
+          "wape": 8.82944481534857
+        }
+      }
+    },
+    "LightGBM Regressor": {
+      "status": "SUCCESS",
+      "description": "Light Gradient Boosting Machine (300 leaf-wise trees, depth=8, lr=0.08, native NaN)",
+      "training_time_seconds": 45.38,
+      "memory_rss_delta_mb": -75.04,
+      "saved_model_path": "ml_training\\saved_models\\price_lightgbm_regressor.joblib",
+      "validation_metrics": {
+        "mae": 162.27245452619667,
+        "rmse": 374.2039372069323,
+        "r2": 0.931303916828066,
+        "wape": 6.352777707170437
+      },
+      "test_metrics": {
+        "overall": {
+          "mae": 229.5123218238223,
+          "rmse": 513.111696524192,
+          "r2": 0.9258235550932582,
+          "wape": 8.427198508381997
+        },
+        "known_markets": {
+          "mae": 299.24593667665613,
+          "rmse": 534.0299961594063,
+          "r2": 0.810597850222388,
+          "wape": 11.182419473596894
+        },
+        "unseen_markets": {
+          "mae": 228.0689853070428,
+          "rmse": 512.6697167186873,
+          "r2": 0.9268223985971354,
+          "wape": 8.371184708931507
+        }
+      }
+    },
+    "CatBoost Regressor": {
+      "status": "SUCCESS",
+      "description": "CatBoost Regressor with symmetric trees (400 iterations, depth=7, lr=0.1)",
+      "training_time_seconds": 175.62,
+      "memory_rss_delta_mb": 90.79,
+      "saved_model_path": "ml_training\\saved_models\\price_catboost_regressor.joblib",
+      "validation_metrics": {
+        "mae": 165.91542648885698,
+        "rmse": 428.18605956610634,
+        "r2": 0.9100543181924106,
+        "wape": 6.495395819035499
+      },
+      "test_metrics": {
+        "overall": {
+          "mae": 245.59863070545651,
+          "rmse": 545.2893578124003,
+          "r2": 0.9162285120960743,
+          "wape": 9.017853150082411
+        },
+        "known_markets": {
+          "mae": 338.6299013096929,
+          "rmse": 661.9955088804942,
+          "r2": 0.7089526249704279,
+          "wape": 12.65414543235501
+        },
+        "unseen_markets": {
+          "mae": 243.67308259858058,
+          "rmse": 542.6087040655345,
+          "r2": 0.9180259573710383,
+          "wape": 8.943927120477488
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "task1_boundary_records": {
+    "total_test_records": 102968,
+    "boundary_records_count": 10940,
+    "boundary_records_pct": 10.624660088571208,
+    "common_records_count": 92028,
+    "common_records_pct": 89.3753399114288,
+    "boundary_distinct_markets": 2404,
+    "boundary_distinct_commodities": 8,
+    "boundary_commodities_list": [
+      "Arhar (Tur/Red Gram)(Whole)",
+      "Cotton",
+      "Maize",
+      "Onion",
+      "Potato",
+      "Soyabean",
+      "Tomato",
+      "Wheat"
+    ],
+    "lightgbm_metrics": {
+      "boundary_records": {
+        "mae": 747.4563243041607,
+        "rmse": 1103.1909027571562,
+        "r2": 0.6655272460767583,
+        "wape": 26.029718764381432
+      },
+      "common_records": {
+        "mae": 167.94076330755658,
+        "rmse": 387.17594713400615,
+        "r2": 0.9576047883683008,
+        "wape": 6.206539270408847
+      },
+      "full_test_records": {
+        "mae": 229.5123218238223,
+        "rmse": 513.111696524192,
+        "r2": 0.9258235550932582,
+        "wape": 8.427198508381997
+      }
+    },
+    "boundary_price_distributions": {
+      "actual": {
+        "count": 10940,
+        "mean": 2871.5497507678247,
+        "std": 1907.6124521956815,
+        "min": 4.3,
+        "p25": 1650.0,
+        "median": 2430.0,
+        "p75": 3400.0,
+        "max": 30840.0
+      },
+      "predicted": {
+        "count": 10940,
+        "mean": 2915.701030496734,
+        "std": 1493.53152983753,
+        "min": 1051.0370865956395,
+        "p25": 2044.60586791783,
+        "median": 2404.2937364256145,
+        "p75": 2958.645784027519,
+        "max": 9387.634015907128
+      }
+    }
+  },
+  "task2_apmc_normalization": {
+    "total_test_records": 102968,
+    "total_test_markets": 2404,
+    "total_test_state_district_market_pairs": 2438,
+    "before_normalization": {
+      "matched_markets": 170,
+      "matched_markets_pct": 7.071547420965059,
+      "matched_state_district_market_pairs": 168,
+      "matched_pairs_pct": 6.890894175553733,
+      "matched_records": 2088,
+      "matched_records_pct": 2.027814466630409
+    },
+    "after_normalization": {
+      "matched_markets": 2094,
+      "matched_markets_pct": 93.60751005811355,
+      "matched_state_district_market_pairs": 2088,
+      "matched_pairs_pct": 91.94187582562748,
+      "matched_records_state_district_market": 97385,
+      "matched_records_sdm_pct": 94.57792712298966,
+      "matched_records_name_only": 98649,
+      "matched_records_name_pct": 95.8054929686893,
+      "recovered_markets_count": 1924,
+      "remaining_unmatched_markets_count": 143,
+      "ambiguous_duplicate_train_mappings_count": 0
+    }
+  },
+  "task3_missing_value_processing": {
+    "imputer_serialized": true,
+    "imputer_path": "ml_training\\saved_models\\price_feature_imputer.joblib",
+    "lightgbm_native_nan_used_in_training": true,
+    "lightgbm_needs_imputed_flag": false,
+    "raw_vs_imputed_max_diff_rs": 5726.624015106903,
+    "raw_vs_imputed_mean_diff_rs": 188.06734349868628,
+    "raw_vs_imputed_identical_pct": 72.7672675005827,
+    "training_fallback_table": {
+      "combinations_count": 8732,
+      "test_combinations_covered_pct": 96.27740948495665,
+      "boundary_records_covered_pct": 98.6745886654479
+    }
+  },
+  "remaining_blockers_for_phase4": [
+    {
+      "id": "BLOCKER-1",
+      "title": "Deployment Inference Preprocessor Must Standardize APMC Suffix",
+      "severity": "MEDIUM",
+      "status": "RESOLVABLE_IN_PREPROCESSOR",
+      "description": "Market names in 2026 data had trailing APMC suffix. At inference time, the user selection preprocessor must apply re.sub(r\"\\s+APMC\\b\", \"\", name, flags=re.I).strip() before encoding to unlock 90%+ known market codes."
+    },
+    {
+      "id": "BLOCKER-2",
+      "title": "Inference Serving Imputation Strategy for LightGBM vs Scikit-Learn",
+      "severity": "LOW",
+      "status": "VERIFIED_SAFE",
+      "description": "LightGBM natively handles raw NaNs and achieves slightly better metrics with raw NaNs (MAE 229.51 vs 232.06). For Scikit-learn models, price_feature_imputer.joblib is mandatory. Phase 4 pipeline wrapper must preserve this decoupling."
+    },
+    {
+      "id": "BLOCKER-3",
+      "title": "Precompute District-Season-Commodity Warm-Start Fallback Table",
+      "severity": "LOW",
+      "status": "PROVEN_FEASIBLE",
+      "description": "10,940 boundary records in test set had no lag history. Constructing and caching a 4,500-entry District-Season-Commodity fallback lookup will supply initial warm-start lag features for first-day seasonal arrivals."
+    }
+  ]
+}
